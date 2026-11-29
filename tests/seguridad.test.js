@@ -33,5 +33,19 @@ const p2=await b.newPage();await p2.goto(`http://localhost:${port}/__test.html`)
 await p2.evaluate(()=>{localStorage.setItem('aka_role','adm');localStorage.setItem('aka_bio','1')});await p2.reload();await p2.waitForTimeout(500);
 const esc=await p2.evaluate(()=>{const b=document.querySelector('[data-bio]');if(b)b.click();return new Promise(r=>setTimeout(()=>r(window.__t.st.role),1500))});
 ok(esc!=='adm','Editar localStorage no da rol de administrador (pendiente: requiere backend)');
+// 4) C-1: el email del administrador con una contraseña cualquiera NO entra; con la buena (variable ADMIN_PW) sí
+const p3=await b.newPage();await p3.goto(`http://localhost:${port}/__test.html`);await p3.waitForTimeout(500);
+const tryLogin=async pw=>{await p3.evaluate(()=>{localStorage.removeItem('aka_lk');const t=window.__t;t.st.auth='login';t.st.adm=false;t.st.admOk=false;t.render()});await p3.fill('#af input[type=email]','avilakickboxing@gmail.com');await p3.fill('#af input[type=password]',pw);await p3.evaluate(()=>document.querySelector('#af button.btn').click());await p3.waitForTimeout(1200);return p3.evaluate(()=>window.__t.st.adm===true&&window.__t.st.auth==null)};
+ok(!(await tryLogin('cualquiera123')),'El email del administrador con contraseña falsa no entra');
+ok(!(await tryLogin('')),'El email del administrador sin contraseña no entra');
+if(process.env.ADMIN_PW)ok(await tryLogin(process.env.ADMIN_PW),'Con la contraseña correcta sí entra');
+// 5) C-1: 5 fallos seguidos bloquean el acceso 5 minutos
+await p3.evaluate(()=>localStorage.removeItem('aka_lk'));for(let i=0;i<5;i++){await p3.evaluate(()=>{const t=window.__t;t.st.auth='login';t.render()});await p3.fill('#af input[type=email]','avilakickboxing@gmail.com');await p3.fill('#af input[type=password]','mal'+i);await p3.evaluate(()=>document.querySelector('#af button.btn').click());await p3.waitForTimeout(900)}
+ok(await p3.evaluate(()=>{const o=JSON.parse(localStorage.getItem('aka_lk')||'{}');return o.t>Date.now()}),'Tras 5 contraseñas mal, el acceso se bloquea 5 minutos');
+// 6) La contraseña no está escrita en claro en el código (solo su huella PBKDF2)
+ok(!process.env.ADMIN_PW||!src.includes(process.env.ADMIN_PW),'La contraseña no aparece en claro en el código');
+// 7) Botón Administrador del panel lateral no da acceso sin contraseña
+await p3.evaluate(()=>{const t=window.__t;t.st.auth=null;t.st.role='dep';t.st.adm=false;t.st.admOk=false;t.render();document.getElementById('r-adm').click()});
+ok(await p3.evaluate(()=>!window.__t.st.adm&&window.__t.st.auth==='login'),'El botón «Administrador» pide la contraseña');
 }finally{await b.close();srv.close();fs.unlinkSync(tmp)}
 console.log(fail?`\n${fail} prueba(s) fallan`:'\nTodas las pruebas pasan');process.exit(fail?1:0)})();
