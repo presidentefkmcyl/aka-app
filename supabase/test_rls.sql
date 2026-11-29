@@ -1,0 +1,82 @@
+-- Pruebas de permisos (RLS). Ejecutar en una base de PRUEBAS después de schema.sql.
+-- Cada bloque simula un usuario distinto y comprueba que solo ve y hace lo que le toca.
+\set ON_ERROR_STOP 1
+begin;
+-- usuarios de prueba
+insert into auth.users(id,email) values
+ ('00000000-0000-0000-0000-00000000000a','admin@test'),('00000000-0000-0000-0000-00000000000e','ent.boxeo@test'),
+ ('00000000-0000-0000-0000-00000000000d','dep1@test'),('00000000-0000-0000-0000-00000000000f','dep2@test'),
+ ('00000000-0000-0000-0000-0000000000a1','nuevo@test');
+update perfiles set rol='adm',aprobado=true where email='admin@test';
+update perfiles set rol='ent',aprobado=true where email='ent.boxeo@test';
+update perfiles set aprobado=true where email in ('dep1@test','dep2@test');
+insert into socios(id,user_id,nombre,menor,foto_path) values
+ (1,'00000000-0000-0000-0000-00000000000d','Dep Uno',false,'00000000-0000-0000-0000-00000000000d/f.jpg'),
+ (2,'00000000-0000-0000-0000-00000000000f','Dep Dos',false,null),
+ (3,null,'Menor Tres',true,'menores/m3.jpg'),
+ (4,null,'Menor Cuatro',true,'menores/m4.jpg');
+insert into socio_modalidad values (1,(select id from modalidades where nombre='Boxeo'),true),(2,(select id from modalidades where nombre='Kickboxing'),true),(3,(select id from modalidades where nombre='Boxeo'),true),(4,(select id from modalidades where nombre='Kickboxing'),true);
+insert into entrenador_modalidad values ('00000000-0000-0000-0000-00000000000e',(select id from modalidades where nombre='Boxeo'));
+insert into storage.objects(bucket_id,name) values ('fotos','menores/m3.jpg'),('fotos','menores/m4.jpg'),('fotos','00000000-0000-0000-0000-00000000000d/f.jpg');
+grant select,insert,update,delete on all tables in schema public to authenticated;
+grant select,insert,update,delete on all tables in schema storage to authenticated;
+grant usage on all sequences in schema public to authenticated;
+
+create or replace function pg_temp.como(u text) returns void language plpgsql as $$ begin
+  perform set_config('request.jwt.claim.sub', u, true); execute 'set local role authenticated'; end $$;
+create temp table res(prueba text, ok boolean);
+grant all on res to authenticated;
+
+-- Deportista 1
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into res select 'C-3 deportista solo ve su ficha', (select array_agg(id) from socios) = array[1::bigint];
+insert into res select 'C-3 deportista no ve la foto del menor', not exists(select 1 from storage.objects where name='menores/m3.jpg');
+do $$ begin insert into pagos(socio_id,mes,importe,metodo) values (1,'2027-01-01',35,'efectivo'); insert into res values('C-3 deportista NO puede marcarse un pago',false);
+ exception when insufficient_privilege or check_violation then insert into res values('C-3 deportista NO puede marcarse un pago',true); end $$;
+do $$ begin update perfiles set rol='adm' where id=auth.uid(); exception when insufficient_privilege or check_violation then null; end $$;
+insert into res select 'C-1 deportista no puede hacerse admin', (select rol from perfiles where id=auth.uid())='dep';
+insert into res select 'H-1 invitación inventada no vale', canjear_invitacion('ABCD1234') = false;
+do $$ begin perform crear_invitacion('dep'); insert into res values('H-1 deportista no puede crear invitaciones',false);
+ exception when others then insert into res values('H-1 deportista no puede crear invitaciones',true); end $$;
+reset role;
+
+-- Usuario nuevo SIN aprobar
+select pg_temp.como('00000000-0000-0000-0000-0000000000a1');
+insert into res select 'Alta sin aprobar no ve modalidades ni socios', not exists(select 1 from modalidades) and not exists(select 1 from socios);
+do $$ begin update perfiles set aprobado=true where id=auth.uid(); exception when insufficient_privilege or check_violation then null; end $$;
+insert into res select 'Alta no puede aprobarse sola', (select aprobado from perfiles where id=auth.uid())=false;
+reset role;
+
+-- Entrenador de Boxeo
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into res select 'C-3 entrenador solo ve alumnos de Boxeo', (select array_agg(id order by id) from socios) = array[1::bigint,3];
+insert into res select 'Entrenador sí ve foto del menor de su clase', exists(select 1 from storage.objects where name='menores/m3.jpg');
+insert into res select 'Entrenador NO ve foto de un menor de otra modalidad', not exists(select 1 from storage.objects where name='menores/m4.jpg');
+insert into pagos(socio_id,mes,importe,metodo) values (1,'2027-01-01',35,'efectivo');
+insert into res select 'Entrenador marca pago en efectivo de su alumno', exists(select 1 from pagos where socio_id=1);
+do $$ begin insert into pagos(socio_id,mes,importe,metodo) values (2,'2027-01-01',35,'efectivo'); insert into res values('Entrenador NO marca pago de alumno de otra modalidad',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Entrenador NO marca pago de alumno de otra modalidad',true); end $$;
+do $$ begin insert into pagos(socio_id,mes,importe,metodo) values (3,'2027-01-01',25,'bizum_app'); insert into res values('Entrenador NO marca Bizum',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Entrenador NO marca Bizum',true); end $$;
+reset role;
+
+-- Admin
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into res select 'Admin ve todos los socios', (select count(*) from socios)=4;
+insert into res select 'Admin crea invitación', length(crear_invitacion('dep'))=10;
+reset role;
+
+-- Deportista 2 canjea una invitación real de un solo uso
+do $$ declare c text; begin
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',true); c := crear_invitacion('dep');
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
+  insert into res values ('H-1 invitación real vale una vez', canjear_invitacion(c));
+  insert into res values ('H-1 la misma invitación no vale dos veces', not canjear_invitacion(c));
+end $$;
+do $$ begin perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
+  for i in 1..5 loop perform canjear_invitacion('X'||i); end loop; insert into res values('M-3 límite de intentos',false);
+  exception when raise_exception then insert into res values('M-3 límite de intentos', sqlerrm like 'Demasiados%'); end $$;
+
+select (case when ok then '✓ ' else '✗ ' end)||prueba as resultado from res;
+select count(*) filter (where ok) || ' de ' || count(*) || ' pasan' as total from res;
+rollback;
