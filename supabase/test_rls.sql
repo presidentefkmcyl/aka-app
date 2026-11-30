@@ -256,6 +256,30 @@ delete from eventos where id=50;
 insert into res select 'Entrenador borra su evento', not exists(select 1 from eventos where id=50);
 reset role;
 
+-- Examen de grados: escala por edad y precio fijado por el servidor
+reset role;
+update socios set nacimiento='2000-01-01' where id=1;
+update socios set nacimiento=(current_date - interval '10 years')::date where id=3;
+insert into eventos(id,nombre,plazas,tipo,fecha) values (60,'Examen de grados',20,'grados',current_date+30);
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+do $$ begin insert into inscripciones_evento(evento_id,socio_id,cinturon) values (60,1,'naranja-verde'); insert into res values('Adulto NO elige cinturón infantil',false);
+ exception when raise_exception then insert into res values('Adulto NO elige cinturón infantil',true); end $$;
+insert into inscripciones_evento(evento_id,socio_id,cinturon,precio,aprobado) values (60,1,'azul',1,true);
+insert into res select 'Adulto se apunta a azul y paga 25 € (no lo que mande la app)', (select precio=25 and escala='adulto' and not aprobado from inscripciones_evento where evento_id=60 and socio_id=1);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into inscripciones_evento(evento_id,socio_id,cinturon) values (60,3,'verde-azul');
+insert into res select 'Menor de 14: escala infantil, verde-azul a 15 €', (select precio=15 and escala='infantil' from inscripciones_evento where evento_id=60 and socio_id=3);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+update inscripciones_evento set aprobado=true, precio=0, cinturon='marrón' where evento_id=60 and socio_id=1;
+insert into res select 'Entrenador marca aprobado sin poder cambiar precio ni cinturón', (select aprobado and precio=25 and cinturon='azul' from inscripciones_evento where evento_id=60 and socio_id=1);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+update inscripciones_evento set aprobado=false where evento_id=60 and socio_id=1;
+insert into res select 'Deportista NO se cambia el aprobado', (select aprobado from inscripciones_evento where evento_id=60 and socio_id=1);
+reset role;
+
 -- El email del club solo es admin cuando está confirmado
 insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000c1','avilakickboxing@gmail.com');
 insert into res select 'Email del club sin confirmar NO es admin', (select rol from perfiles where id='00000000-0000-0000-0000-0000000000c1')='dep';

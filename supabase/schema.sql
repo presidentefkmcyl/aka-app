@@ -677,6 +677,71 @@ drop policy if exists ins_ent_quitar on inscripciones_evento;
 create policy ins_ent_ver on inscripciones_evento for select using (mi_rol() = 'ent' and evento_mio(evento_id));
 create policy ins_ent_quitar on inscripciones_evento for delete using (mi_rol() = 'ent' and evento_mio(evento_id));
 
+-- ---------- Examen de grados (cinturones, precio por cinturón y diploma) -------------------
+-- Escala por edad el día del examen: menos de 14 años = infantil/cadete; 14 o más = junior/senior.
+alter table eventos add column if not exists precios jsonb;          -- {"adulto":{"amarillo":10,…},"infantil":{…}}
+alter table eventos add column if not exists diploma_texto text;
+alter table eventos add column if not exists diploma_path text;      -- plantilla PDF en el bucket privado 'diplomas'
+alter table eventos add column if not exists diploma_y int not null default 50 check (diploma_y between 5 and 95);
+alter table inscripciones_evento add column if not exists cinturon text;
+alter table inscripciones_evento add column if not exists escala text;
+alter table inscripciones_evento add column if not exists precio numeric(8,2);
+alter table inscripciones_evento add column if not exists aprobado boolean not null default false;
+
+create or replace function public.precios_grados() returns jsonb language sql immutable as $$
+  select '{"adulto":{"amarillo":10,"naranja":15,"verde":20,"azul":25,"marrón":30},
+           "infantil":{"blanco-amarillo":10,"amarillo":10,"amarillo-naranja":10,"naranja":10,"naranja-verde":10,"verde":10,
+                       "verde-azul":15,"azul":15,"azul-marrón":15,"marrón":15}}'::jsonb $$;
+
+create or replace function public.grados_inscripcion() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare e record; nac date; edad int; esc text; pr numeric;
+begin
+  select tipo, fecha, precio, coalesce(precios, precios_grados()) as precios into e from eventos where id = new.evento_id;
+  if e.tipo is distinct from 'grados' then
+    new.cinturon := null; new.escala := null; new.precio := e.precio; new.aprobado := false; return new;
+  end if;
+  select nacimiento into nac from socios where id = new.socio_id;
+  if nac is null then raise exception 'Falta la fecha de nacimiento del deportista'; end if;
+  edad := extract(year from age(coalesce(e.fecha, current_date), nac))::int;
+  esc := case when edad < 14 then 'infantil' else 'adulto' end;
+  pr := (e.precios -> esc ->> new.cinturon)::numeric;
+  if new.cinturon is null or pr is null then raise exception 'Ese cinturón no corresponde a su edad'; end if;
+  new.escala := esc; new.precio := pr; new.aprobado := false;
+  return new;
+end $$;
+drop trigger if exists grados_inscripcion on inscripciones_evento;
+create trigger grados_inscripcion before insert on inscripciones_evento for each row execute function public.grados_inscripcion();
+
+-- Al marcar aprobado, el entrenador no puede tocar nada más
+create or replace function public.solo_aprobado() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if mi_rol() is distinct from 'adm' then
+    new.evento_id := old.evento_id; new.socio_id := old.socio_id; new.cinturon := old.cinturon;
+    new.escala := old.escala; new.precio := old.precio; new.creado := old.creado;
+  end if;
+  return new;
+end $$;
+drop trigger if exists solo_aprobado on inscripciones_evento;
+create trigger solo_aprobado before update on inscripciones_evento for each row execute function public.solo_aprobado();
+revoke execute on function public.grados_inscripcion(), public.solo_aprobado() from public, anon, authenticated;
+
+-- El entrenador marca aprobado a sus alumnos (o en sus propios eventos)
+drop policy if exists ins_ent_aprobar on inscripciones_evento;
+create policy ins_ent_aprobar on inscripciones_evento for update
+  using (mi_rol() = 'ent' and (entrena_socio(socio_id) or evento_mio(evento_id)))
+  with check (mi_rol() = 'ent' and (entrena_socio(socio_id) or evento_mio(evento_id)));
+
+-- Plantillas de diploma: las sube el admin; las leen los usuarios aprobados para generar su diploma
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('diplomas', 'diplomas', false, 10485760, array['application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists dipl_ver on storage.objects;
+drop policy if exists dipl_adm on storage.objects;
+create policy dipl_ver on storage.objects for select using (bucket_id = 'diplomas' and mi_rol() is not null);
+create policy dipl_adm on storage.objects for all using (bucket_id = 'diplomas' and mi_rol() = 'adm') with check (bucket_id = 'diplomas' and mi_rol() = 'adm');
+
 -- ---------- Último paso, en el panel de Supabase ------------------------------------------
 -- En Authentication › Users › Add user, crea avilakickboxing@gmail.com con su contraseña
 -- y marca «Auto Confirm User». Al quedar confirmado pasa solo a administrador.
