@@ -1,6 +1,6 @@
 // Service worker de la app AKA: funciona sin conexión con la última versión descargada.
 // Solo guarda en caché los archivos de la propia app (página, iconos, imágenes y fuentes), nunca datos de usuarios.
-const CACHE='aka-v21';
+const CACHE='aka-v22';
 const ESTATICOS=['./','./index.html','./manifest.webmanifest','./img/icon-192.png','./img/icon-512.png','./img/shark.png','./img/aka-word.png'];
 const esEstatico=u=>u.pathname.endsWith('/')||/\/(index\.html|manifest\.webmanifest)$/.test(u.pathname)||/\/(img|fonts|js)\/[^/]+\.(png|jpe?g|webp|svg|woff2|css|js)$/.test(u.pathname);
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ESTATICOS)).then(()=>self.skipWaiting()))});
