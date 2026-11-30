@@ -745,3 +745,52 @@ create policy dipl_adm on storage.objects for all using (bucket_id = 'diplomas' 
 -- ---------- Último paso, en el panel de Supabase ------------------------------------------
 -- En Authentication › Users › Add user, crea avilakickboxing@gmail.com con su contraseña
 -- y marca «Auto Confirm User». Al quedar confirmado pasa solo a administrador.
+
+-- ---------- Cuotas mensuales: primer mes a pagar, pausas, aviso desde el día 6 y bloqueo desde el día 10 ----------
+-- pago_desde: primer mes que el deportista tiene que pagar. Cuota especial 0 = exento (sin avisos ni bloqueo).
+alter table socios add column if not exists pago_desde date not null
+  default greatest(date_trunc('month', now() at time zone 'Europe/Madrid')::date, date '2027-01-01');
+
+-- Pausas: el admin desconecta a un deportista un mes que no va a entrenar (no paga ni puede reservar ese mes)
+create table if not exists pausas (
+  socio_id bigint references socios on delete cascade,
+  mes      date not null check (extract(day from mes) = 1),
+  creado   timestamptz not null default now(),
+  primary key (socio_id, mes)
+);
+alter table pausas enable row level security;
+drop policy if exists pausa_ver on pausas; drop policy if exists pausa_adm on pausas;
+create policy pausa_ver on pausas for select using (es_mio(socio_id) or (mi_rol() = 'ent' and entrena_socio(socio_id)) or mi_rol() = 'adm');
+create policy pausa_adm on pausas for all using (mi_rol() = 'adm') with check (mi_rol() = 'adm');
+grant select, insert, update, delete on pausas to authenticated;
+revoke all on pausas from anon;
+revoke truncate, trigger, references on pausas from authenticated;
+
+-- Meses que debe un socio en la fecha «hoy»: desde pago_desde hasta el mes actual, sin pago ni pausa.
+-- El mes actual solo cuenta a partir del día «umbral» (6 = aviso, 10 = bloqueo).
+create or replace function public.meses_debe(s bigint, hoy date, umbral int) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from socios x
+  cross join lateral generate_series(x.pago_desde, date_trunc('month', hoy)::date, interval '1 month') g(m)
+  where x.id = s and not x.baja and coalesce(x.cuota_especial, 1) <> 0
+    and (g.m::date < date_trunc('month', hoy)::date or extract(day from hoy) >= umbral)
+    and not exists (select 1 from pagos p where p.socio_id = s and p.mes = g.m::date)
+    and not exists (select 1 from pausas z where z.socio_id = s and z.mes = g.m::date) $$;
+revoke execute on function public.meses_debe(bigint, date, int) from public, anon, authenticated;
+
+-- Reservas: el deportista o tutor no reserva si tiene cuotas pendientes desde el día 10, ni en un mes en pausa
+create or replace function public.control_cuota() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare hoy date := (now() at time zone 'Europe/Madrid')::date;
+begin
+  if mi_rol() in ('dep','tut') then
+    if exists (select 1 from pausas where socio_id = new.socio_id and mes = date_trunc('month', new.fecha)::date) then
+      raise exception 'Pausa: ese mes estás en pausa y no puedes reservar'; end if;
+    if meses_debe(new.socio_id, hoy, 10) > 0 then
+      raise exception 'Cuota pendiente: no puedes reservar hasta que pagues'; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists control_cuota on reservas;
+create trigger control_cuota before insert on reservas for each row execute function public.control_cuota();
+revoke execute on function public.control_cuota() from public, anon, authenticated;
