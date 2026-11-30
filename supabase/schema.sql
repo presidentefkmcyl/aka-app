@@ -286,6 +286,7 @@ create policy perfil_editar on perfiles for update using (id = auth.uid())
   with check (id = auth.uid()
               and rol = (select p.rol from perfiles p where p.id = auth.uid())
               and aprobado = (select p.aprobado from perfiles p where p.id = auth.uid()));
+-- (perfil_editar se endurece al final, en «Auditoría de seguridad»)
 create policy perfil_admin on perfiles for all using (mi_rol() = 'adm') with check (mi_rol() = 'adm');
 
 -- catálogo visible para cualquier usuario aprobado; solo el admin lo cambia
@@ -352,13 +353,7 @@ drop policy if exists foto_adm on storage.objects;
 drop policy if exists doc_ver on storage.objects;
 drop policy if exists doc_subir on storage.objects;
 
--- Fotos: carpeta = id del usuario. Las de menores solo las ven entrenadores y admin (C-3)
-create policy foto_ver on storage.objects for select using (
-  bucket_id = 'fotos' and (
-    mi_rol() = 'adm'
-    or (mi_rol() = 'ent' and (foto_de_alumno(name) or not foto_de_menor(name)))
-    or (storage.foldername(name))[1] = auth.uid()::text
-    or (mi_rol() is not null and not foto_de_menor(name))));
+-- Fotos: carpeta = id del usuario. La política foto_ver está al final, en «Auditoría de seguridad» (C-3)
 create policy foto_subir on storage.objects for insert with check (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy foto_adm on storage.objects for all using (bucket_id = 'fotos' and mi_rol() = 'adm') with check (bucket_id = 'fotos' and mi_rol() = 'adm');
 
@@ -396,20 +391,6 @@ revoke execute on function public.nuevo_perfil(), public.control_plazas(), publi
 
 -- ---------- Fotos de perfil ---------------------------------------------
 alter table perfiles add column if not exists foto_path text;
-create or replace function public.poner_foto(p text, socio bigint default null) returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  if auth.uid() is null or p is null or split_part(p, '/', 1) <> auth.uid()::text then raise exception 'Ruta no válida'; end if;
-  if socio is not null then
-    if not es_mio(socio) then raise exception 'No es tu ficha'; end if;
-    update socios set foto_path = p where id = socio;
-  else
-    update socios set foto_path = p where user_id = auth.uid();
-  end if;
-  update perfiles set foto_path = p where id = auth.uid();
-end $$;
-revoke all on function public.poner_foto(text, bigint) from public, anon;
-grant execute on function public.poner_foto(text, bigint) to authenticated;
 
 -- ---------- Permisos de la API (los proyectos nuevos de Supabase no los dan solos) ----
 grant usage on schema public to authenticated;
@@ -420,6 +401,59 @@ alter default privileges in schema public grant select, insert, update, delete o
 alter default privileges in schema public grant usage, select on sequences to authenticated;
 revoke all on table invitaciones, intentos from anon, authenticated;
 
+-- ---------- Auditoría de seguridad 30/11/2026 (igual que seguridad_2026-11-30.sql) ----
+create or replace function public.foto_de_staff(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from perfiles where foto_path = p and aprobado and rol in ('adm','ent')
+                   and split_part(p, '/', 1) = id::text)
+     and not exists (select 1 from socios where foto_path = p and menor) $$;
+revoke execute on function public.foto_de_staff(text) from public, anon;
+grant execute on function public.foto_de_staff(text) to authenticated;
+
+drop policy if exists foto_ver on storage.objects;
+create policy foto_ver on storage.objects for select using (
+  bucket_id = 'fotos' and (
+    mi_rol() = 'adm'
+    or (storage.foldername(name))[1] = auth.uid()::text
+    or (mi_rol() = 'ent' and foto_de_alumno(name))
+    or (mi_rol() is not null and foto_de_staff(name))));
+
+drop policy if exists perfil_editar on perfiles;
+create policy perfil_editar on perfiles for update using (id = auth.uid())
+  with check (id = auth.uid()
+              and rol = (select p.rol from perfiles p where p.id = auth.uid())
+              and aprobado = (select p.aprobado from perfiles p where p.id = auth.uid())
+              and email is not distinct from (select p.email from perfiles p where p.id = auth.uid())
+              and foto_path is not distinct from (select p.foto_path from perfiles p where p.id = auth.uid()));
+
+create or replace function public.licencia_solo_pagada() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if mi_rol() = 'ent' and (new.id, new.socio_id, new.temporada, new.tipo, new.datos, new.tasa, new.creado)
+       is distinct from (old.id, old.socio_id, old.temporada, old.tipo, old.datos, old.tasa, old.creado) then
+    raise exception 'El entrenador solo puede marcar la licencia como pagada';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.licencia_solo_pagada() from public, anon, authenticated;
+drop trigger if exists licencia_solo_pagada on licencias;
+create trigger licencia_solo_pagada before update on licencias
+  for each row execute function public.licencia_solo_pagada();
+
+create or replace function public.poner_foto(p text, socio bigint default null) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or p is null or split_part(p, '/', 1) <> auth.uid()::text then raise exception 'Ruta no válida'; end if;
+  if socio is not null and not exists (select 1 from socios where id = socio and user_id = auth.uid()) then
+    if not es_mio(socio) then raise exception 'No es tu ficha'; end if;
+    update socios set foto_path = p where id = socio;          -- foto del hijo: no toca el perfil del tutor
+  else
+    update socios set foto_path = p where user_id = auth.uid();
+    update perfiles set foto_path = p where id = auth.uid();
+  end if;
+end $$;
+revoke all on function public.poner_foto(text, bigint) from public, anon;
+grant execute on function public.poner_foto(text, bigint) to authenticated;
 -- ---------- Clases, reservas y asistencia --------------------------------------------
 create table if not exists clases (
   id          serial primary key,
