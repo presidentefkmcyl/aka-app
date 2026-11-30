@@ -6,7 +6,7 @@ const srv=http.createServer((q,r)=>{const f=path.join(ROOT,decodeURIComponent(q.
 const PAY='<img src=x onerror="window.__xss=(window.__xss||0)+1">';
 const HOOK=`window.__t={get st(){return st},MEM,CO,PR,EV,DI,render};`;
 (async()=>{await new Promise(r=>srv.listen(0,r));const port=srv.address().port;
-const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8').replace("render();\n}\n</script>","render();"+HOOK+"\n}\n</script>");
+const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8').replace(/render\(\);(newsLoad\(\);)?\n\}\n<\/script>/,m=>m.replace("\n}",""+HOOK+"\n}"));
 const tmp=path.join(ROOT,'__test.html');fs.writeFileSync(tmp,html);
 const b=await chromium.launch(),p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));
 let fail=0;const ok=(c,m)=>{console.log((c?'✓ ':'✗ ')+m);if(!c)fail++};
