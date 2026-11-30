@@ -6,7 +6,8 @@ begin;
 insert into auth.users(id,email) values
  ('00000000-0000-0000-0000-00000000000a','admin@test'),('00000000-0000-0000-0000-00000000000e','ent.boxeo@test'),
  ('00000000-0000-0000-0000-00000000000d','dep1@test'),('00000000-0000-0000-0000-00000000000f','dep2@test'),
- ('00000000-0000-0000-0000-0000000000a1','nuevo@test');
+ ('00000000-0000-0000-0000-0000000000a1','nuevo@test'),('00000000-0000-0000-0000-0000000000a2','alta.admin@test'),
+ ('00000000-0000-0000-0000-0000000000a3','ent.nuevo@test');
 update perfiles set rol='adm',aprobado=true where email='admin@test';
 update perfiles set rol='ent',aprobado=true where email='ent.boxeo@test';
 update perfiles set aprobado=true where email in ('dep1@test','dep2@test');
@@ -83,6 +84,59 @@ end $$;
 do $$ begin perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
   for i in 1..5 loop perform canjear_invitacion('X'||i); end loop; insert into res values('M-3 límite de intentos',false);
   exception when raise_exception then insert into res values('M-3 límite de intentos', sqlerrm like 'Demasiados%'); end $$;
+
+-- Alta hecha por el admin: ficha + invitación que se enlaza a la cuenta al canjearla
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into socios(id,nombre,apellidos,email,movil,menor) values (5,'Alta','Desde Admin','alta.admin@test','600000000',false);
+insert into socio_modalidad values (5,(select id from modalidades where nombre='Boxeo'),true);
+insert into res select 'Admin da de alta un deportista', exists(select 1 from socios where id=5);
+reset role;
+do $$ declare c text; begin
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',true); c := crear_invitacion('dep', 5, '{}', 'alta.admin@test');
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2',true);
+  perform canjear_invitacion(c);
+  insert into res values ('Alta del admin: la invitación enlaza la ficha con la cuenta', (select user_id from socios where id=5)='00000000-0000-0000-0000-0000000000a2');
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',true);
+  c := crear_invitacion('ent', null, array[(select id from modalidades where nombre='Kickboxing')], 'ent.nuevo@test');
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a3',true);
+  perform canjear_invitacion(c);
+  insert into res values ('Alta de entrenador: recibe rol y sus modalidades', (select rol from perfiles where email='ent.nuevo@test')='ent'
+     and exists(select 1 from entrenador_modalidad where entrenador_id='00000000-0000-0000-0000-0000000000a3'));
+end $$;
+do $$ begin perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',true); perform crear_invitacion('adm'); insert into res values('No se pueden crear invitaciones de admin',false);
+ exception when others then insert into res values('No se pueden crear invitaciones de admin',true); end $$;
+
+-- Eventos con plazas máximas
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into eventos(id,nombre,plazas) values (1,'Examen prueba',2);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into inscripciones_evento(evento_id,socio_id) values (1,1);
+insert into res select 'Deportista se apunta a un evento', exists(select 1 from inscripciones_evento where socio_id=1);
+do $$ begin insert into inscripciones_evento(evento_id,socio_id) values (1,4); insert into res values('Deportista NO apunta a otro socio',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Deportista NO apunta a otro socio',true); end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000f');
+insert into inscripciones_evento(evento_id,socio_id) values (1,2);
+insert into res select 'Deportista solo ve su inscripción', (select count(*) from inscripciones_evento)=1;
+insert into res select 'Plazas libres = 0 al llenarse', plazas_libres(1)=0;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+do $$ begin insert into inscripciones_evento(evento_id,socio_id) values (1,3); insert into res values('Evento lleno: nadie más se apunta',false);
+ exception when raise_exception then insert into res values('Evento lleno: nadie más se apunta', sqlerrm='No quedan plazas'); end $$;
+do $$ begin update eventos set plazas=1 where id=1; insert into res values('Admin no baja plazas por debajo de inscritos',false);
+ exception when raise_exception then insert into res values('Admin no baja plazas por debajo de inscritos',true); end $$;
+insert into res select 'Admin ve el listado completo', (select count(*) from inscripciones_evento where evento_id=1)=2;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into res select 'Entrenador de Boxeo solo ve inscritos de sus alumnos', (select array_agg(socio_id) from inscripciones_evento)=array[1::bigint];
+reset role;
+
+-- El email del club solo es admin cuando está confirmado
+insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000c1','avilakickboxing@gmail.com');
+insert into res select 'Email del club sin confirmar NO es admin', (select rol from perfiles where id='00000000-0000-0000-0000-0000000000c1')='dep';
+update auth.users set email_confirmed_at=now() where id='00000000-0000-0000-0000-0000000000c1';
+insert into res select 'Email del club confirmado pasa a admin', (select rol='adm' and aprobado from perfiles where id='00000000-0000-0000-0000-0000000000c1');
 
 select (case when ok then '✓ ' else '✗ ' end)||prueba as resultado from res;
 select count(*) filter (where ok) || ' de ' || count(*) || ' pasan' as total from res;

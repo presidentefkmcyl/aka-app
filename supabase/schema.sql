@@ -134,6 +134,29 @@ create table if not exists invitaciones (
   caduca      timestamptz not null default now() + interval '30 days'
 );
 create table if not exists intentos (uid uuid not null, ts timestamptz not null default now());
+
+-- Altas hechas por el administrador desde la pestaña Socios
+alter table socios add column if not exists sexo text check (sexo in ('F','M'));
+alter table socios add column if not exists movil text;
+alter table socios add column if not exists email text;
+alter table socios add column if not exists domicilio text;
+alter table socios add column if not exists tutor_nombre text;
+alter table invitaciones add column if not exists socio_id bigint references socios on delete cascade;
+alter table invitaciones add column if not exists modalidades int[] not null default '{}';
+alter table invitaciones add column if not exists email text;
+
+-- Eventos: plazas máximas y lista de inscritos
+alter table eventos add column if not exists tipo text;
+alter table eventos add column if not exists info text;
+alter table eventos add column if not exists modalidades int[] not null default '{}';
+alter table eventos alter column plazas set default 30;
+create table if not exists inscripciones_evento (
+  evento_id int references eventos on delete cascade,
+  socio_id  bigint references socios on delete cascade,
+  creado    timestamptz not null default now(),
+  primary key (evento_id, socio_id)
+);
+create index if not exists insc_socio on inscripciones_evento(socio_id);
 create index if not exists intentos_uid_ts on intentos(uid, ts);
 
 -- ---------- Funciones de apoyo (security definer: evitan recursión en RLS) ----
@@ -173,7 +196,7 @@ create trigger al_registrarse after insert on auth.users for each row execute fu
 -- Canjear código de invitación: un solo uso, caduca, máximo 5 intentos cada 15 minutos (H-1, M-3)
 create or replace function public.canjear_invitacion(codigo text) returns boolean
 language plpgsql security definer set search_path = public, extensions as $$
-declare r text;
+declare r text; s bigint; m int[];
 begin
   if auth.uid() is null then raise exception 'Sin sesión'; end if;
   if (select count(*) from intentos where uid = auth.uid() and ts > now() - interval '15 minutes') >= 5 then
@@ -181,29 +204,73 @@ begin
   insert into intentos(uid) values (auth.uid());
   update invitaciones set usado_por = auth.uid()
    where codigo_hash = encode(digest(upper(trim(codigo)), 'sha256'), 'hex') and usado_por is null and caduca > now()
-   returning rol into r;
+   returning rol, socio_id, modalidades into r, s, m;
   if r is null then return false; end if;
   update perfiles set rol = r, aprobado = true where id = auth.uid();   -- invitado por el club = aprobado
+  -- Si el admin dio de alta la ficha, se enlaza con esta cuenta; si es entrenador, recibe sus modalidades
+  if s is not null then
+    if r = 'tut' then update socios set tutor_id = auth.uid() where id = s and tutor_id is null;
+    else update socios set user_id = auth.uid() where id = s and user_id is null; end if;
+  end if;
+  if r = 'ent' and m is not null then
+    insert into entrenador_modalidad(entrenador_id, modalidad_id) select auth.uid(), unnest(m) on conflict do nothing;
+  end if;
   return true;
 end $$;
 
 -- Crear invitación (solo admin). Devuelve el código en claro una única vez.
-create or replace function public.crear_invitacion(para_rol text default 'dep') returns text
+drop function if exists public.crear_invitacion(text);
+create or replace function public.crear_invitacion(para_rol text default 'dep', socio bigint default null,
+                                                   mods int[] default '{}', para_email text default null) returns text
 language plpgsql security definer set search_path = public, extensions as $$
 declare c text := upper(substr(encode(gen_random_bytes(6), 'hex'), 1, 10));
 begin
   if mi_rol() is distinct from 'adm' then raise exception 'Solo el administrador'; end if;
-  insert into invitaciones(codigo_hash, rol) values (encode(digest(c, 'sha256'), 'hex'), para_rol);
-  return c;
+  if para_rol not in ('dep','tut','ent') then raise exception 'Rol no válido'; end if;
+  if socio is not null and not exists (select 1 from socios where id = socio) then raise exception 'Socio no existe'; end if;
+  insert into invitaciones(codigo_hash, rol, socio_id, modalidades, email)
+  values (encode(digest(c, 'sha256'), 'hex'), para_rol, socio, coalesce(mods, '{}'), lower(nullif(trim(para_email), '')));
+  return c;   -- el email se simula: el admin entrega el código
 end $$;
 
-revoke all on function public.crear_invitacion(text) from public, anon;
+-- Plazas de eventos: nadie se apunta si está lleno; el admin no puede bajar plazas por debajo de los inscritos
+create or replace function public.control_plazas() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare mx int; act boolean;
+begin
+  select plazas, activo into mx, act from eventos where id = new.evento_id for update;
+  if not found or not act then raise exception 'Evento no disponible'; end if;
+  if mx is not null and (select count(*) from inscripciones_evento where evento_id = new.evento_id) >= mx then
+    raise exception 'No quedan plazas'; end if;
+  return new;
+end $$;
+drop trigger if exists plazas_evento on inscripciones_evento;
+create trigger plazas_evento before insert on inscripciones_evento for each row execute function public.control_plazas();
+
+create or replace function public.control_bajar_plazas() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.plazas is not null and new.plazas < (select count(*) from inscripciones_evento where evento_id = new.id) then
+    raise exception 'Hay más inscritos que plazas'; end if;
+  return new;
+end $$;
+drop trigger if exists bajar_plazas on eventos;
+create trigger bajar_plazas before update of plazas on eventos for each row execute function public.control_bajar_plazas();
+
+-- Plazas libres de un evento (el deportista no ve quién más se ha apuntado, solo cuántas quedan)
+create or replace function public.plazas_libres(ev int) returns int
+language sql stable security definer set search_path = public as $$
+  select greatest(0, coalesce(e.plazas, 0) - (select count(*) from inscripciones_evento i where i.evento_id = e.id))::int
+  from eventos e where e.id = ev and e.activo and mi_rol() is not null $$;
+
+revoke all on function public.crear_invitacion(text, bigint, int[], text) from public, anon;
 revoke all on function public.canjear_invitacion(text) from public, anon;
-grant execute on function public.crear_invitacion(text), public.canjear_invitacion(text) to authenticated;
+revoke all on function public.plazas_libres(int) from public, anon;
+grant execute on function public.crear_invitacion(text, bigint, int[], text), public.canjear_invitacion(text), public.plazas_libres(int) to authenticated;
 
 -- ---------- RLS: activar en todas las tablas ---------------------------
 do $$ declare t text; begin
-  foreach t in array array['perfiles','modalidades','socios','socio_modalidad','entrenador_modalidad','pagos','licencias','firmas','productos','pedidos','eventos','invitaciones','intentos','solicitudes'] loop
+  foreach t in array array['perfiles','modalidades','socios','socio_modalidad','entrenador_modalidad','pagos','licencias','firmas','productos','pedidos','eventos','invitaciones','intentos','solicitudes','inscripciones_evento'] loop
     execute format('alter table %I enable row level security', t);
   end loop; end $$;
 
@@ -265,6 +332,12 @@ create policy sol_crear on solicitudes for insert with check (user_id = auth.uid
 create policy sol_ver   on solicitudes for select using (user_id = auth.uid() or mi_rol() = 'adm');
 create policy sol_adm   on solicitudes for delete using (mi_rol() = 'adm');
 
+-- inscripciones a eventos: el deportista o tutor apunta y quita al suyo; el entrenador ve a sus alumnos; el admin todo
+create policy ins_ver    on inscripciones_evento for select using (es_mio(socio_id) or (mi_rol() = 'ent' and entrena_socio(socio_id)) or mi_rol() = 'adm');
+create policy ins_crear  on inscripciones_evento for insert with check (mi_rol() in ('dep','tut') and es_mio(socio_id));
+create policy ins_quitar on inscripciones_evento for delete using (mi_rol() in ('dep','tut') and es_mio(socio_id));
+create policy ins_adm    on inscripciones_evento for all using (mi_rol() = 'adm') with check (mi_rol() = 'adm');
+
 -- invitaciones e intentos: sin políticas = nadie los lee desde la app (solo las funciones)
 
 -- ---------- Almacenamiento privado --------------------------------------
@@ -299,7 +372,28 @@ insert into modalidades(nombre, precio, color) values
  ('Kickboxing Cadete',30,'#a3e635'),('Kickboxing Mañanas',30,'#ff9a2e'),('Kickboxing 17:00',30,'#ff4fb0'),('MMA',null,'#b07bff'),('Cardiokickboxing',30,'#ff4fb0')
 on conflict (nombre) do nothing;
 
--- ---------- Último paso, A MANO ------------------------------------------
--- 1) En Authentication › Users › Add user, crea avilakickboxing@gmail.com con su contraseña.
--- 2) Después ejecuta SOLO esta línea para hacerlo administrador:
---    update perfiles set rol = 'adm', aprobado = true where email = 'avilakickboxing@gmail.com';
+-- ---------- Administrador del club ------------------------------------
+-- El email del club pasa a administrador SOLO cuando su email está confirmado (prueba que es suyo)
+create or replace function public.admin_del_club() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if lower(new.email) = 'avilakickboxing@gmail.com' and new.email_confirmed_at is not null then
+    update perfiles set rol = 'adm', aprobado = true where id = new.id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists admin_al_confirmar on auth.users;
+create trigger admin_al_confirmar after insert or update of email_confirmed_at on auth.users
+  for each row execute function public.admin_del_club();
+
+-- Funciones de apoyo: solo usuarios con sesión. Funciones de trigger: nadie por la API.
+revoke execute on function public.mi_rol(), public.entrena_socio(bigint), public.es_mio(bigint),
+  public.foto_de_menor(text), public.foto_de_alumno(text) from public, anon;
+grant execute on function public.mi_rol(), public.entrena_socio(bigint), public.es_mio(bigint),
+  public.foto_de_menor(text), public.foto_de_alumno(text) to authenticated;
+revoke execute on function public.nuevo_perfil(), public.control_plazas(), public.control_bajar_plazas(),
+  public.admin_del_club() from public, anon, authenticated;
+
+-- ---------- Último paso, en el panel de Supabase ------------------------------------------
+-- En Authentication › Users › Add user, crea avilakickboxing@gmail.com con su contraseña
+-- y marca «Auto Confirm User». Al quedar confirmado pasa solo a administrador.
