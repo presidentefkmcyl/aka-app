@@ -189,6 +189,7 @@ html.appfull,.appfull body{background:var(--app)}.appfull .phone{background:tran
 
 <script src="js/supabase.js"></script>
 <script>
+const REC=/type=recovery/.test(location.hash+location.search);
 {
 const C={cyan:'#33c9ff',red:'#ff3b3b',pink:'#ff4fb0',gold:'#ffd23f',green:'#3ddc84',kick:'#ff3b3b',box:'#ffd23f',cardio:'#ff4fb0',self:'#33c9ff',kids:'#3ddc84',esp:'#b07bff'};
 const D=['Lun','Mar','Mié','Jue','Vie','Sáb'];
@@ -325,7 +326,7 @@ async function sbSubmit(fa){const a=st.auth,q=x=>fa.querySelector(x),em=((q('inp
   if(st.invCode)lsS('aka_inv',st.invCode);lsS('aka_pend',em);const {data,error}=await SBC.auth.signUp({email:em,password:pws[0],options:{emailRedirectTo:sbRedir()}});if(error)return fail(/registered|exists/i.test(error.message)?'Ese email ya tiene cuenta. Entra con tu contraseña':'No se pudo crear la cuenta: '+error.message);
   st.sbEm=em;busy(false);if(data.session){await sbAfterLogin();return true}st.auth='code';render();toast('Te hemos enviado un email');return true}
  if(a==='code'){const t=((q('input')||{}).value||'').replace(/\D/g,'');if(t.length!==6)return fail('Escribe el código de 6 cifras');const {error}=await SBC.auth.verifyOtp({email:st.sbEm,token:t,type:'signup'});if(error)return fail('Código incorrecto o caducado');busy(false);await sbAfterLogin();return true}
- if(a==='newpw'){if(!pwOk(pws[0]||''))return fail('La contraseña necesita 10 caracteres o más, con letras y números');if(pws[0]!==pws[1])return fail('Las contraseñas no coinciden');const {error}=await SBC.auth.updateUser({password:pws[0]});if(error)return fail('No se pudo cambiar: '+error.message);busy(false);toast('Contraseña cambiada');await sbAfterLogin();return true}
+ if(a==='newpw'){if(!pwOk(pws[0]||''))return fail('La contraseña necesita 10 caracteres o más, con letras y números');if(pws[0]!==pws[1])return fail('Las contraseñas no coinciden');const {error}=await SBC.auth.updateUser({password:pws[0]});if(error)return fail('No se pudo cambiar: '+error.message);busy(false);toast('Contraseña cambiada');st.rec=0;await sbAfterLogin();return true}
  }catch(e){return fail('Sin conexión con el servidor. Inténtalo de nuevo')}busy(false);return false}
 async function sbSolicitud(pf){const {data:{user}}=await SBC.auth.getUser();if(!user)throw new Error('Sin sesión');const datos={};pf.querySelectorAll('input[id^="f-"],select[id^="f-"]').forEach(i=>{if(i.type==='file'||i.type==='password')return;datos[i.id.slice(2)]=i.type==='checkbox'?i.checked:i.value.trim()});datos.tutor=st.role==='tut'||!!st.regMin;
  let sha=null;try{if(st.pdf&&st.pdf.blob)sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await st.pdf.blob.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){}
@@ -408,8 +409,8 @@ const sbAdmCard=()=>{if(!SBC||!st.admOk)return '';if(st.sbPend==null){st.sbPend=
 async function sbAprobar(id){const p=(st.sbPend||[]).find(x=>x.id===id);if(!p||!p.sol)return;const d=p.sol.datos||{},f=d.f||null,age=f?ageOf(new Date(f)):null,menor=age!=null&&age<18;
  const row={nombre:(d.n||'').slice(0,80),apellidos:(d.a||'').slice(0,120),dni:(d.dni||'').slice(0,12)||null,nacimiento:f,menor};if(d.tutor)row.tutor_id=id;else row.user_id=id;
  let r=await SBC.from('socios').insert(row);if(r.error)throw r.error;r=await SBC.from('perfiles').update({aprobado:true,rol:d.tutor?'tut':(p.rol==='ent'?'ent':'dep')}).eq('id',id);if(r.error)throw r.error;await SBC.from('solicitudes').delete().eq('user_id',id);toast('Alta aprobada');st.sbPend=null;render()}
-if(SBC){SBC.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY'){st.auth='newpw';render()}});
- (async()=>{try{const {data:{session}}=await SBC.auth.getSession();if(session&&st.auth==='login'&&!/type=recovery/.test(location.hash))await sbAfterLogin()}catch(e){}})()}
+if(SBC){SBC.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY'){st.rec=1;st.auth='newpw';render()}});
+ (async()=>{try{const {data:{session}}=await SBC.auth.getSession();if(REC||st.rec){st.rec=1;st.auth='newpw';if(!session){st.rec=0;st.auth='login';toast('El enlace ha caducado o ya se usó. Pide otro')}return render()}if(session&&st.auth==='login')await sbAfterLogin()}catch(e){}})()}
 const admPwOk=async()=>false;// el administrador solo entra con su cuenta de Supabase
 const LK={get(){try{return JSON.parse(localStorage.getItem('aka_lk')||'{"n":0,"t":0}')}catch(e){return {n:0,t:0}}},fail(){const o=LK.get();o.n++;if(o.n>=5){o.t=Date.now()+5*60e3;o.n=0}try{localStorage.setItem('aka_lk',JSON.stringify(o))}catch(e){}},ok(){try{localStorage.removeItem('aka_lk')}catch(e){}},wait(){const t=LK.get().t-Date.now();return t>0?Math.ceil(t/60e3):0}};
 const WA={b64:u=>btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),unb64:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),rnd:n=>crypto.getRandomValues(new Uint8Array(n)),uh:async em=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('aka|'+em))).slice(0,32),
