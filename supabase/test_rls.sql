@@ -42,6 +42,10 @@ reset role;
 
 -- Usuario nuevo SIN aprobar
 select pg_temp.como('00000000-0000-0000-0000-0000000000a1');
+insert into solicitudes(user_id,datos) values (auth.uid(),'{"n":"Nuevo"}');
+insert into res select 'Alta guarda su solicitud', exists(select 1 from solicitudes where user_id=auth.uid());
+do $$ begin insert into solicitudes(user_id,datos) values ('00000000-0000-0000-0000-00000000000d','{}'); insert into res values('Alta no puede crear solicitud de otro',false);
+ exception when insufficient_privilege or check_violation or unique_violation then insert into res values('Alta no puede crear solicitud de otro',true); end $$;
 insert into res select 'Alta sin aprobar no ve modalidades ni socios', not exists(select 1 from modalidades) and not exists(select 1 from socios);
 do $$ begin update perfiles set aprobado=true where id=auth.uid(); exception when insufficient_privilege or check_violation then null; end $$;
 insert into res select 'Alta no puede aprobarse sola', (select aprobado from perfiles where id=auth.uid())=false;
@@ -49,6 +53,7 @@ reset role;
 
 -- Entrenador de Boxeo
 select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into res select 'Entrenador no ve solicitudes de alta', not exists(select 1 from solicitudes);
 insert into res select 'C-3 entrenador solo ve alumnos de Boxeo', (select array_agg(id order by id) from socios) = array[1::bigint,3];
 insert into res select 'Entrenador sí ve foto del menor de su clase', exists(select 1 from storage.objects where name='menores/m3.jpg');
 insert into res select 'Entrenador NO ve foto de un menor de otra modalidad', not exists(select 1 from storage.objects where name='menores/m4.jpg');
@@ -63,6 +68,7 @@ reset role;
 -- Admin
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 insert into res select 'Admin ve todos los socios', (select count(*) from socios)=4;
+insert into res select 'Admin ve solicitudes pendientes', (select count(*) from solicitudes)=1;
 insert into res select 'Admin crea invitación', length(crear_invitacion('dep'))=10;
 reset role;
 
@@ -71,6 +77,7 @@ do $$ declare c text; begin
   perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',true); c := crear_invitacion('dep');
   perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
   insert into res values ('H-1 invitación real vale una vez', canjear_invitacion(c));
+  insert into res values ('H-1 invitado queda aprobado', (select aprobado from perfiles where email='nuevo@test'));
   insert into res values ('H-1 la misma invitación no vale dos veces', not canjear_invitacion(c));
 end $$;
 do $$ begin perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);

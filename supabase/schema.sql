@@ -120,6 +120,13 @@ create table if not exists eventos (
   activo  boolean not null default true
 );
 
+create table if not exists solicitudes (            -- ficha que rellena quien pide el alta, hasta que el admin la aprueba
+  user_id uuid primary key references perfiles on delete cascade,
+  datos   jsonb not null default '{}',
+  pdf_sha256 text,
+  creado  timestamptz not null default now()
+);
+
 create table if not exists invitaciones (
   codigo_hash text primary key,
   rol         text not null default 'dep' check (rol in ('dep','tut','ent')),
@@ -176,7 +183,7 @@ begin
    where codigo_hash = encode(digest(upper(trim(codigo)), 'sha256'), 'hex') and usado_por is null and caduca > now()
    returning rol into r;
   if r is null then return false; end if;
-  update perfiles set rol = r where id = auth.uid();   -- sigue sin aprobar: lo aprueba el admin
+  update perfiles set rol = r, aprobado = true where id = auth.uid();   -- invitado por el club = aprobado
   return true;
 end $$;
 
@@ -196,7 +203,7 @@ grant execute on function public.crear_invitacion(text), public.canjear_invitaci
 
 -- ---------- RLS: activar en todas las tablas ---------------------------
 do $$ declare t text; begin
-  foreach t in array array['perfiles','modalidades','socios','socio_modalidad','entrenador_modalidad','pagos','licencias','firmas','productos','pedidos','eventos','invitaciones','intentos'] loop
+  foreach t in array array['perfiles','modalidades','socios','socio_modalidad','entrenador_modalidad','pagos','licencias','firmas','productos','pedidos','eventos','invitaciones','intentos','solicitudes'] loop
     execute format('alter table %I enable row level security', t);
   end loop; end $$;
 
@@ -252,6 +259,11 @@ create policy firma_ver   on firmas for select using (es_mio(socio_id) or mi_rol
 create policy ped_crear on pedidos for insert with check (es_mio(socio_id) and atendido = false);
 create policy ped_ver   on pedidos for select using (es_mio(socio_id) or mi_rol() = 'adm');
 create policy ped_adm   on pedidos for all using (mi_rol() = 'adm') with check (mi_rol() = 'adm');
+
+-- solicitudes de alta: cada uno la suya (una sola vez); el admin las ve y las borra al aprobar
+create policy sol_crear on solicitudes for insert with check (user_id = auth.uid());
+create policy sol_ver   on solicitudes for select using (user_id = auth.uid() or mi_rol() = 'adm');
+create policy sol_adm   on solicitudes for delete using (mi_rol() = 'adm');
 
 -- invitaciones e intentos: sin políticas = nadie los lee desde la app (solo las funciones)
 
