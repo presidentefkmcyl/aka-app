@@ -132,6 +132,22 @@ select pg_temp.como('00000000-0000-0000-0000-00000000000e');
 insert into res select 'Entrenador de Boxeo solo ve inscritos de sus alumnos', (select array_agg(socio_id) from inscripciones_evento)=array[1::bigint];
 reset role;
 
+-- Auditoría 30/11/2026: fotos antiguas de menores, email del perfil y licencias
+insert into storage.objects(bucket_id,name) values ('fotos','menores/m3-antigua.jpg');
+insert into licencias(socio_id,tipo,tasa) values (1,'kb',50);
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into res select 'Deportista NO ve una foto antigua de un menor', not exists(select 1 from storage.objects where name='menores/m3-antigua.jpg');
+do $$ begin update perfiles set email='avilakickboxing@gmail.com' where id=auth.uid(); insert into res values('Deportista NO puede cambiarse el email del perfil',false);
+ exception when insufficient_privilege then insert into res values('Deportista NO puede cambiarse el email del perfil',true); end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into res select 'Entrenador ve la foto actual de su alumno menor', exists(select 1 from storage.objects where name='menores/m3.jpg');
+do $$ begin update licencias set tasa=0 where socio_id=1; insert into res values('Entrenador NO puede cambiar la tasa de una licencia',false);
+ exception when raise_exception then insert into res values('Entrenador NO puede cambiar la tasa de una licencia',true); end $$;
+update licencias set pagada=true where socio_id=1;
+reset role;
+insert into res select 'Entrenador SÍ puede marcar la licencia pagada', (select pagada from licencias where socio_id=1);
+
 -- El email del club solo es admin cuando está confirmado
 insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000c1','avilakickboxing@gmail.com');
 insert into res select 'Email del club sin confirmar NO es admin', (select rol from perfiles where id='00000000-0000-0000-0000-0000000000c1')='dep';
