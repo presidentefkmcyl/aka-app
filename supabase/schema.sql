@@ -394,6 +394,23 @@ grant execute on function public.mi_rol(), public.entrena_socio(bigint), public.
 revoke execute on function public.nuevo_perfil(), public.control_plazas(), public.control_bajar_plazas(),
   public.admin_del_club() from public, anon, authenticated;
 
+-- ---------- Fotos de perfil ---------------------------------------------
+alter table perfiles add column if not exists foto_path text;
+create or replace function public.poner_foto(p text, socio bigint default null) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or p is null or split_part(p, '/', 1) <> auth.uid()::text then raise exception 'Ruta no válida'; end if;
+  if socio is not null then
+    if not es_mio(socio) then raise exception 'No es tu ficha'; end if;
+    update socios set foto_path = p where id = socio;
+  else
+    update socios set foto_path = p where user_id = auth.uid();
+  end if;
+  update perfiles set foto_path = p where id = auth.uid();
+end $$;
+revoke all on function public.poner_foto(text, bigint) from public, anon;
+grant execute on function public.poner_foto(text, bigint) to authenticated;
+
 -- ---------- Último paso, en el panel de Supabase ------------------------------------------
 -- En Authentication › Users › Add user, crea avilakickboxing@gmail.com con su contraseña
 -- y marca «Auto Confirm User». Al quedar confirmado pasa solo a administrador.
