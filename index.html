@@ -189,7 +189,7 @@ html.appfull,.appfull body{background:var(--app)}.appfull .phone{background:tran
 
 <script src="js/supabase.js"></script>
 <script>
-const REC=/type=recovery/.test(location.hash+location.search);
+const REC=/type=recovery/.test(location.hash+location.search),HERR=/error_code=([a-z_]+)/.exec(location.hash+location.search);
 {
 const C={cyan:'#33c9ff',red:'#ff3b3b',pink:'#ff4fb0',gold:'#ffd23f',green:'#3ddc84',kick:'#ff3b3b',box:'#ffd23f',cardio:'#ff4fb0',self:'#33c9ff',kids:'#3ddc84',esp:'#b07bff'};
 const D=['Lun','Mar','Mié','Jue','Vie','Sáb'];
@@ -412,7 +412,7 @@ async function sbAprobar(id){const p=(st.sbPend||[]).find(x=>x.id===id);if(!p||!
  const row={nombre:(d.n||'').slice(0,80),apellidos:(d.a||'').slice(0,120),dni:(d.dni||'').slice(0,12)||null,nacimiento:f,menor};if(d.tutor)row.tutor_id=id;else row.user_id=id;
  let r=await SBC.from('socios').insert(row);if(r.error)throw r.error;r=await SBC.from('perfiles').update({aprobado:true,rol:d.tutor?'tut':(p.rol==='ent'?'ent':'dep')}).eq('id',id);if(r.error)throw r.error;await SBC.from('solicitudes').delete().eq('user_id',id);toast('Alta aprobada');st.sbPend=null;render()}
 if(SBC){SBC.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY'){st.rec=1;st.auth='newpw';render()}if(ev==='SIGNED_OUT'&&st.sbUser)sesFuera()});
- (async()=>{try{const {data:{session}}=await SBC.auth.getSession();if(REC||st.rec){st.rec=1;st.auth='newpw';if(!session){st.rec=0;st.auth='login';toast('El enlace ha caducado o ya se usó. Pide otro')}return render()}if(session&&st.auth==='login')await sbAfterLogin()}catch(e){}})()}
+ (async()=>{try{const {data:{session}}=await SBC.auth.getSession();if(HERR&&!session){try{history.replaceState(null,'',location.pathname)}catch(x){}st.auth='olvido';render();return toast(/expired|otp|invalid/.test(HERR[1])?'Ese enlace ya se usó o ha caducado. Abre el email más reciente o pide otro aquí':'El enlace no es válido. Pide otro aquí')}if(REC||st.rec){st.rec=1;st.auth='newpw';if(!session){st.rec=0;st.auth='login';toast('El enlace ha caducado o ya se usó. Pide otro')}return render()}if(session&&st.auth==='login')await sbAfterLogin()}catch(e){}})()}
 const admPwOk=async()=>false;// el administrador solo entra con su cuenta de Supabase
 const LK={get(){try{return JSON.parse(localStorage.getItem('aka_lk')||'{"n":0,"t":0}')}catch(e){return {n:0,t:0}}},fail(){const o=LK.get();o.n++;if(o.n>=5){o.t=Date.now()+5*60e3;o.n=0}try{localStorage.setItem('aka_lk',JSON.stringify(o))}catch(e){}},ok(){try{localStorage.removeItem('aka_lk')}catch(e){}},wait(){const t=LK.get().t-Date.now();return t>0?Math.ceil(t/60e3):0}};
 const WA={b64:u=>btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),unb64:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),rnd:n=>crypto.getRandomValues(new Uint8Array(n)),uh:async em=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('aka|'+em))).slice(0,32),
