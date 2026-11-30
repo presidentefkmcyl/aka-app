@@ -411,6 +411,15 @@ end $$;
 revoke all on function public.poner_foto(text, bigint) from public, anon;
 grant execute on function public.poner_foto(text, bigint) to authenticated;
 
+-- ---------- Permisos de la API (los proyectos nuevos de Supabase no los dan solos) ----
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+revoke truncate, trigger, references on all tables in schema public from anon, authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant usage, select on sequences to authenticated;
+revoke all on table invitaciones, intentos from anon, authenticated;
+
 -- ---------- Último paso, en el panel de Supabase ------------------------------------------
 -- En Authentication › Users › Add user, crea avilakickboxing@gmail.com con su contraseña
 -- y marca «Auto Confirm User». Al quedar confirmado pasa solo a administrador.
