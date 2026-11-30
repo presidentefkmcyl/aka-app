@@ -39,9 +39,9 @@ const tryLogin=async pw=>{await p3.evaluate(()=>{localStorage.removeItem('aka_lk
 ok(!(await tryLogin('cualquiera123')),'El email del administrador con contraseña falsa no entra');
 ok(!(await tryLogin('')),'El email del administrador sin contraseña no entra');
 if(process.env.ADMIN_PW)ok(await tryLogin(process.env.ADMIN_PW),'Con la contraseña correcta sí entra');
-// 5) C-1: 5 fallos seguidos bloquean el acceso 5 minutos
-await p3.evaluate(()=>localStorage.removeItem('aka_lk'));for(let i=0;i<5;i++){await p3.evaluate(()=>{const t=window.__t;t.st.auth='login';t.render()});await p3.fill('#af input[type=email]','avilakickboxing@gmail.com');await p3.fill('#af input[type=password]','mal'+i);await p3.evaluate(()=>document.querySelector('#af button.btn').click());await p3.waitForTimeout(900)}
-ok(await p3.evaluate(()=>{const o=JSON.parse(localStorage.getItem('aka_lk')||'{}');return o.t>Date.now()}),'Tras 5 contraseñas mal, el acceso se bloquea 5 minutos');
+// 5) C-1: sin servidor nadie entra como administrador con ninguna contraseña (no hay huella en el código)
+for(let i=0;i<3;i++){await p3.evaluate(()=>{const t=window.__t;t.st.auth='login';t.render()});await p3.fill('#af input[type=email]','avilakickboxing@gmail.com');await p3.fill('#af input[type=password]','prueba'+i);await p3.evaluate(()=>document.querySelector('#af button.btn').click());await p3.waitForTimeout(500)}
+ok(await p3.evaluate(()=>!window.__t.st.adm)&&!/ADMPW|PBKDF2',\s*hash/.test(src),'Sin servidor nadie entra como administrador y no hay huella de su contraseña en el código');
 // 6) La contraseña no está escrita en claro en el código (solo su huella PBKDF2)
 ok(!process.env.ADMIN_PW||!src.includes(process.env.ADMIN_PW),'La contraseña no aparece en claro en el código');
 // 7) Botón Administrador del panel lateral no da acceso sin contraseña
