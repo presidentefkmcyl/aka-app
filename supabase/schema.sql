@@ -454,6 +454,165 @@ begin
 end $$;
 revoke all on function public.poner_foto(text, bigint) from public, anon;
 grant execute on function public.poner_foto(text, bigint) to authenticated;
+-- ---------- Clases, reservas y asistencia --------------------------------------------
+create table if not exists clases (
+  id          serial primary key,
+  dia         smallint not null check (dia between 0 and 6),   -- 0 = lunes
+  pos         smallint not null,                               -- orden dentro del día (no se reutiliza)
+  hora_ini    text not null,
+  hora_fin    text not null,
+  nombre      text not null default '',
+  color       text not null default '#33c9ff',
+  plazas      int  not null default 40 check (plazas between 1 and 200),
+  etiqueta    text not null default '',
+  modalidades int[] not null default '{}',
+  especial    boolean not null default false,                  -- entrenamiento especial: solo invitados por el admin
+  borrada     boolean not null default false,
+  unique (dia, pos)
+);
+create table if not exists reservas (
+  clase_id int references clases on delete cascade,
+  fecha    date not null,
+  socio_id bigint references socios on delete cascade,
+  creado   timestamptz not null default now(),
+  primary key (clase_id, fecha, socio_id)
+);
+create index if not exists reservas_socio on reservas(socio_id, fecha);
+create index if not exists reservas_fecha on reservas(fecha);
+create table if not exists asistencia (
+  clase_id    int references clases on delete cascade,
+  fecha       date not null,
+  socio_id    bigint references socios on delete cascade,
+  presente    boolean not null default true,
+  marcado_por uuid references perfiles on delete set null,
+  creado      timestamptz not null default now(),
+  primary key (clase_id, fecha, socio_id)
+);
+create index if not exists asistencia_socio on asistencia(socio_id, fecha);
+
+-- ¿El usuario entrena alguna modalidad de esta clase?
+create or replace function public.entrena_clase(c int) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from clases k join entrenador_modalidad em on em.modalidad_id = any(k.modalidades)
+                 where k.id = c and em.entrenador_id = auth.uid()) $$;
+-- ¿Este socio puede reservar esta clase? (está inscrito en alguna de sus modalidades)
+create or replace function public.puede_clase(c int, s bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from clases k join socio_modalidad sm on sm.modalidad_id = any(k.modalidades)
+                 where k.id = c and sm.socio_id = s and not k.borrada and not k.especial) $$;
+-- Plazas ocupadas por clase y día (solo números, sin nombres)
+create or replace function public.ocupacion(desde date, hasta date)
+returns table(clase_id int, fecha date, n int)
+language sql stable security definer set search_path = public as $$
+  select r.clase_id, r.fecha, count(*)::int from reservas r
+  where r.fecha between desde and hasta and mi_rol() is not null and hasta - desde <= 62
+  group by r.clase_id, r.fecha $$;
+-- Aforo: no se puede reservar por encima de las plazas de la clase
+create or replace function public.control_aforo() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare cap int; d smallint; usadas int;
+begin
+  select plazas, dia into cap, d from clases where id = new.clase_id and not borrada for update;
+  if cap is null then raise exception 'Clase no disponible'; end if;
+  if extract(isodow from new.fecha)::int - 1 <> d then raise exception 'Ese día no hay esta clase'; end if;
+  select count(*) into usadas from reservas where clase_id = new.clase_id and fecha = new.fecha;
+  if usadas >= cap then raise exception 'No quedan plazas'; end if;
+  return new;
+end $$;
+drop trigger if exists control_aforo on reservas;
+create trigger control_aforo before insert on reservas for each row execute function public.control_aforo();
+
+revoke execute on function public.control_aforo() from public, anon, authenticated;
+revoke all on function public.entrena_clase(int), public.puede_clase(int, bigint), public.ocupacion(date, date) from public, anon;
+grant execute on function public.entrena_clase(int), public.puede_clase(int, bigint), public.ocupacion(date, date) to authenticated;
+
+alter table clases enable row level security;
+alter table reservas enable row level security;
+alter table asistencia enable row level security;
+drop policy if exists cl_ver on clases;      drop policy if exists cl_adm on clases;
+drop policy if exists res_ver on reservas;   drop policy if exists res_crear on reservas;
+drop policy if exists res_quitar on reservas; drop policy if exists res_adm on reservas;
+drop policy if exists as_ver on asistencia;  drop policy if exists as_ent on asistencia;
+drop policy if exists as_adm on asistencia;
+
+create policy cl_ver on clases for select using (mi_rol() is not null);
+create policy cl_adm on clases for all using (mi_rol() = 'adm') with check (mi_rol() = 'adm');
+
+-- reservas: el deportista o tutor reserva y cancela las suyas (desde el domingo anterior y nunca en el pasado)
+create policy res_ver on reservas for select using (es_mio(socio_id) or (mi_rol() = 'ent' and entrena_clase(clase_id)) or mi_rol() = 'adm');
+create policy res_crear on reservas for insert with check (
+  mi_rol() in ('dep','tut') and es_mio(socio_id) and puede_clase(clase_id, socio_id)
+  and fecha >= (now() at time zone 'Europe/Madrid')::date
+  and date_trunc('week', fecha)::date - 1 <= (now() at time zone 'Europe/Madrid')::date);
+create policy res_quitar on reservas for delete using (
+  mi_rol() in ('dep','tut') and es_mio(socio_id) and fecha >= (now() at time zone 'Europe/Madrid')::date);
+create policy res_adm on reservas for all using (mi_rol() = 'adm') with check (mi_rol() = 'adm');
+
+-- asistencia: pasa lista el entrenador de esa clase o el admin; el deportista ve la suya
+create policy as_ver on asistencia for select using (es_mio(socio_id) or (mi_rol() = 'ent' and entrena_clase(clase_id)) or mi_rol() = 'adm');
+create policy as_ent on asistencia for all using (mi_rol() = 'ent' and entrena_clase(clase_id))
+  with check (mi_rol() = 'ent' and entrena_clase(clase_id) and marcado_por = auth.uid());
+create policy as_adm on asistencia for all using (mi_rol() = 'adm') with check (mi_rol() = 'adm');
+
+grant select, insert, update, delete on clases, reservas, asistencia to authenticated;
+grant usage, select on sequence clases_id_seq to authenticated;
+revoke truncate, trigger, references on clases, reservas, asistencia from anon, authenticated;
+
+-- Horario inicial del club (solo si aún no hay clases)
+insert into clases (dia, pos, hora_ini, hora_fin, nombre, color, plazas, etiqueta, modalidades, especial)
+select v.dia, v.pos, v.hi, v.hf, v.nombre, v.color, 40, v.etq,
+       coalesce((select array_agg(m.id order by m.id) from modalidades m where m.nombre = any(v.mods)), '{}'), v.esp
+from (values
+ (0,0,'19:15','20:15','Cardiokickboxing','#ff4fb0','Queen Kickboxing',array['Cardiokickboxing']::text[],false),
+ (0,1,'20:30','21:45','Boxeo','#ffd23f','',array['Boxeo']::text[],false),
+ (1,0,'11:00','12:00','Kickboxing','#ff3b3b','Mañanas',array['Kickboxing Mañanas']::text[],false),
+ (1,1,'17:00','18:00','Kickboxing','#ff3b3b','',array['Kickboxing 17:00']::text[],false),
+ (1,2,'18:00','19:00','Kickboxing Cadete','#3ddc84','9 a 13 años',array['Kickboxing Cadete']::text[],false),
+ (1,3,'19:15','20:15','Kickboxing Selfdefense','#33c9ff','',array['Selfdefense']::text[],false),
+ (1,4,'20:30','21:45','Kickboxing','#ff3b3b','Junior y Senior +14',array['Kickboxing']::text[],false),
+ (2,0,'18:00','19:00','Kickboxing Infantil','#3ddc84','5 a 8 años',array['Kickboxing Infantil']::text[],false),
+ (2,1,'19:15','20:15','Cardiokickboxing','#ff4fb0','Queen Kickboxing',array['Cardiokickboxing']::text[],false),
+ (2,2,'20:30','21:45','Boxeo','#ffd23f','',array['Boxeo']::text[],false),
+ (3,0,'11:00','12:00','Kickboxing','#ff3b3b','Mañanas',array['Kickboxing Mañanas']::text[],false),
+ (3,1,'17:00','18:00','Kickboxing','#ff3b3b','',array['Kickboxing 17:00']::text[],false),
+ (3,2,'18:00','19:00','Kickboxing Cadete','#3ddc84','9 a 13 años',array['Kickboxing Cadete']::text[],false),
+ (3,3,'19:15','20:15','Kickboxing Selfdefense','#33c9ff','',array['Selfdefense']::text[],false),
+ (3,4,'20:30','21:45','Kickboxing','#ff3b3b','Junior y Senior +14',array['Kickboxing']::text[],false),
+ (4,0,'19:15','20:15','Kickboxing y Boxeo','#ff3b3b','',array['Kickboxing','Boxeo']::text[],false),
+ (5,0,'10:30','12:30','Entrenamiento especial','#b07bff','Sábados alternos · horario por confirmar',array[]::text[],true),
+ (5,1,'12:30','13:30','MMA','#b07bff','Horario por confirmar',array['MMA']::text[],false)
+) as v(dia, pos, hi, hf, nombre, color, etq, mods, esp)
+where not exists (select 1 from clases);
+
+
+-- ---------- Invitación por email confirmado ---------------------------------------------
+-- Si el admin invitó a este email y la persona ya lo ha confirmado, la invitación se aplica sola
+-- (sirve aunque el código se pierda al abrir el enlace del email en otra pestaña o en Safari).
+create or replace function public.canjear_por_email() returns boolean
+language plpgsql security definer set search_path = public as $$
+declare em text; r text; s bigint; m int[];
+begin
+  if auth.uid() is null then return false; end if;
+  select lower(email) into em from auth.users where id = auth.uid() and email_confirmed_at is not null;
+  if em is null then return false; end if;
+  update invitaciones set usado_por = auth.uid()
+   where codigo_hash = (select codigo_hash from invitaciones
+                         where lower(email) = em and usado_por is null and caduca > now()
+                         order by caduca desc limit 1)
+   returning rol, socio_id, modalidades into r, s, m;
+  if r is null then return false; end if;
+  update perfiles set rol = r, aprobado = true where id = auth.uid();
+  if s is not null then
+    if r = 'tut' then update socios set tutor_id = auth.uid() where id = s and tutor_id is null;
+    else update socios set user_id = auth.uid() where id = s and user_id is null; end if;
+  end if;
+  if r = 'ent' and m is not null then
+    insert into entrenador_modalidad(entrenador_id, modalidad_id) select auth.uid(), unnest(m) on conflict do nothing;
+  end if;
+  return true;
+end $$;
+revoke all on function public.canjear_por_email() from public, anon;
+grant execute on function public.canjear_por_email() to authenticated;
 
 -- ---------- Último paso, en el panel de Supabase ------------------------------------------
 -- En Authentication › Users › Add user, crea avilakickboxing@gmail.com con su contraseña

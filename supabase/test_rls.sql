@@ -148,6 +148,69 @@ update licencias set pagada=true where socio_id=1;
 reset role;
 insert into res select 'Entrenador SÍ puede marcar la licencia pagada', (select pagada from licencias where socio_id=1);
 
+-- Clases, reservas y asistencia
+insert into res select 'Horario inicial cargado (18 clases)', (select count(*) from clases)=18;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into clases(id,dia,pos,hora_ini,hora_fin,nombre,plazas,modalidades) values
+ (901,(extract(isodow from current_date)::int-1),90,'19:00','20:00','Boxeo prueba',2,array[(select id from modalidades where nombre='Boxeo')]),
+ (902,(extract(isodow from current_date)::int-1),91,'20:00','21:00','Kick prueba',5,array[(select id from modalidades where nombre='Kickboxing')]);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into res select 'Deportista ve el horario', (select count(*) from clases)=20;
+do $$ begin update clases set plazas=99 where id=901; insert into res values('Deportista NO cambia el horario', not exists(select 1 from clases where plazas=99));
+ exception when others then insert into res values('Deportista NO cambia el horario',true); end $$;
+insert into reservas(clase_id,fecha,socio_id) values (901,current_date,1);
+insert into res select 'Deportista reserva su clase', exists(select 1 from reservas where socio_id=1);
+do $$ begin insert into reservas(clase_id,fecha,socio_id) values (902,current_date,1); insert into res values('Deportista NO reserva clase de otra modalidad',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Deportista NO reserva clase de otra modalidad',true); end $$;
+do $$ begin insert into reservas(clase_id,fecha,socio_id) values (901,current_date,3); insert into res values('Deportista NO reserva por otro socio',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Deportista NO reserva por otro socio',true); end $$;
+do $$ begin insert into reservas(clase_id,fecha,socio_id) values (901,current_date-7,1); insert into res values('Deportista NO reserva en el pasado',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Deportista NO reserva en el pasado',true); end $$;
+do $$ begin insert into reservas(clase_id,fecha,socio_id) values (901,current_date+14,1); insert into res values('Deportista NO reserva antes de que abra la semana',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Deportista NO reserva antes de que abra la semana',true); end $$;
+do $$ begin insert into asistencia(clase_id,fecha,socio_id) values (901,current_date,1); insert into res values('Deportista NO se marca asistencia',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Deportista NO se marca asistencia',true); end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000f');
+insert into res select 'Otro deportista no ve reservas ajenas pero sí la ocupación', (select count(*) from reservas)=0 and (select n from ocupacion(current_date,current_date) where clase_id=901)=1;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into reservas(clase_id,fecha,socio_id) values (901,current_date,3);
+do $$ begin insert into reservas(clase_id,fecha,socio_id) values (901,current_date,4); insert into res values('Clase llena: nadie más reserva',false);
+ exception when raise_exception then insert into res values('Clase llena: nadie más reserva', sqlerrm='No quedan plazas'); end $$;
+do $$ begin insert into reservas(clase_id,fecha,socio_id) values (902,current_date+1,2); insert into res values('No se reserva un día sin esa clase',false);
+ exception when raise_exception then insert into res values('No se reserva un día sin esa clase', sqlerrm='Ese día no hay esta clase'); end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into res select 'Entrenador ve las reservas de su clase', (select count(*) from reservas where clase_id=901)=2;
+insert into asistencia(clase_id,fecha,socio_id,marcado_por) values (901,current_date,1,'00000000-0000-0000-0000-00000000000e');
+insert into res select 'Entrenador pasa lista en su clase', exists(select 1 from asistencia where socio_id=1);
+do $$ begin insert into asistencia(clase_id,fecha,socio_id,marcado_por) values (902,current_date,2,'00000000-0000-0000-0000-00000000000e'); insert into res values('Entrenador NO pasa lista en clases ajenas',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Entrenador NO pasa lista en clases ajenas',true); end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into res select 'Deportista ve su asistencia', (select presente from asistencia where socio_id=1);
+delete from reservas where clase_id=901 and socio_id=1;
+insert into res select 'Deportista cancela su reserva', not exists(select 1 from reservas where socio_id=1);
+reset role;
+
+-- Invitación por email: solo con el email confirmado
+reset role;
+insert into invitaciones(codigo_hash,rol,email,modalidades) values ('h-email','ent','ent.email@test',array[(select id from modalidades where nombre='Boxeo')]);
+insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000b1','ent.email@test');
+select pg_temp.como('00000000-0000-0000-0000-0000000000b1');
+insert into res select 'Invitación por email NO se aplica sin confirmar', not canjear_por_email();
+reset role;
+update auth.users set email_confirmed_at=now() where id='00000000-0000-0000-0000-0000000000b1';
+select pg_temp.como('00000000-0000-0000-0000-0000000000b1');
+insert into res select 'Invitación por email se aplica al confirmar', canjear_por_email();
+reset role;
+insert into res select 'Queda entrenador aprobado con sus modalidades', (select rol='ent' and aprobado from perfiles where id='00000000-0000-0000-0000-0000000000b1') and exists(select 1 from entrenador_modalidad where entrenador_id='00000000-0000-0000-0000-0000000000b1');
+select pg_temp.como('00000000-0000-0000-0000-00000000000f');
+insert into res select 'Otro usuario no usa invitaciones de otro email', not canjear_por_email();
+reset role;
+
 -- El email del club solo es admin cuando está confirmado
 insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000c1','avilakickboxing@gmail.com');
 insert into res select 'Email del club sin confirmar NO es admin', (select rol from perfiles where id='00000000-0000-0000-0000-0000000000c1')='dep';
