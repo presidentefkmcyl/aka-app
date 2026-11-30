@@ -614,6 +614,69 @@ end $$;
 revoke all on function public.canjear_por_email() from public, anon;
 grant execute on function public.canjear_por_email() to authenticated;
 
+-- ---------- Datos de perfil que guarda cada usuario ---------------------------------------
+-- Entrenadores y administrador: su ficha (apellidos, DNI, móvil, tallas…) en perfiles.ficha
+alter table perfiles add column if not exists ficha jsonb not null default '{}';
+alter table socios add column if not exists datos jsonb not null default '{}';
+do $$ begin
+  alter table perfiles add constraint perfiles_ficha_tam check (pg_column_size(ficha) < 8000);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table socios add constraint socios_datos_tam check (pg_column_size(datos) < 8000);
+exception when duplicate_object then null; end $$;
+
+-- Deportista o tutor: actualiza los datos de contacto de su ficha. Nombre, DNI y nacimiento
+-- solo se rellenan si estaban vacíos; para cambiarlos después hay que pedirlo al club.
+create or replace function public.guardar_mi_ficha(socio bigint, d jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare t text := nullif(trim(coalesce(d->>'f','')), '');
+begin
+  if auth.uid() is null or not es_mio(socio) then raise exception 'No es tu ficha'; end if;
+  if pg_column_size(d) > 6000 then raise exception 'Datos demasiado grandes'; end if;
+  update socios set
+    movil        = left(nullif(trim(coalesce(d->>'mv','')), ''), 20),
+    email        = left(nullif(trim(coalesce(d->>'e','')), ''), 120),
+    domicilio    = left(nullif(trim(coalesce(d->>'dir','')), ''), 200),
+    sexo         = case when d->>'s' in ('F','M') then d->>'s' else sexo end,
+    tutor_nombre = case when menor then left(nullif(trim(coalesce(d->>'tn','')), ''), 120) else tutor_nombre end,
+    nombre       = case when coalesce(nombre,'') = '' then left(coalesce(d->>'n',''), 80) else nombre end,
+    apellidos    = case when coalesce(apellidos,'') = '' then left(coalesce(d->>'a',''), 120) else apellidos end,
+    dni          = case when coalesce(dni,'') = '' then left(nullif(upper(trim(coalesce(d->>'dni',''))), ''), 12) else dni end,
+    nacimiento   = case when nacimiento is null and t ~ '^\d{4}-\d{2}-\d{2}$' then t::date else nacimiento end,
+    datos        = (d - 'n' - 'a' - 'dni' - 'f')
+  where id = socio;
+end $$;
+revoke all on function public.guardar_mi_ficha(bigint, jsonb) from public, anon;
+grant execute on function public.guardar_mi_ficha(bigint, jsonb) to authenticated;
+
+-- ---------- Eventos creados por entrenadores --------------------------------------------
+-- El entrenador crea eventos solo para sus modalidades, y modifica o borra solo los suyos.
+-- El admin los ve todos y puede modificarlos o borrarlos (política ev_adm).
+alter table eventos add column if not exists creado_por uuid references perfiles on delete set null;
+create or replace function public.mis_modalidades() returns int[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(modalidad_id), '{}') from entrenador_modalidad where entrenador_id = auth.uid() $$;
+create or replace function public.evento_mio(ev int) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from eventos where id = ev and creado_por = auth.uid()) $$;
+revoke all on function public.mis_modalidades(), public.evento_mio(int) from public, anon;
+grant execute on function public.mis_modalidades(), public.evento_mio(int) to authenticated;
+drop policy if exists ev_ent_crear on eventos;
+drop policy if exists ev_ent_editar on eventos;
+drop policy if exists ev_ent_borrar on eventos;
+drop policy if exists ev_ent_ver on eventos;
+create policy ev_ent_ver on eventos for select using (mi_rol() = 'ent' and creado_por = auth.uid());
+create policy ev_ent_crear on eventos for insert with check (
+  mi_rol() = 'ent' and creado_por = auth.uid() and cardinality(modalidades) > 0 and modalidades <@ mis_modalidades());
+create policy ev_ent_editar on eventos for update using (mi_rol() = 'ent' and creado_por = auth.uid())
+  with check (mi_rol() = 'ent' and creado_por = auth.uid() and cardinality(modalidades) > 0 and modalidades <@ mis_modalidades());
+create policy ev_ent_borrar on eventos for delete using (mi_rol() = 'ent' and creado_por = auth.uid());
+-- El entrenador ve quién se ha apuntado a sus eventos y puede quitar a alguien
+drop policy if exists ins_ent_ver on inscripciones_evento;
+drop policy if exists ins_ent_quitar on inscripciones_evento;
+create policy ins_ent_ver on inscripciones_evento for select using (mi_rol() = 'ent' and evento_mio(evento_id));
+create policy ins_ent_quitar on inscripciones_evento for delete using (mi_rol() = 'ent' and evento_mio(evento_id));
+
 -- ---------- Último paso, en el panel de Supabase ------------------------------------------
 -- En Authentication › Users › Add user, crea avilakickboxing@gmail.com con su contraseña
 -- y marca «Auto Confirm User». Al quedar confirmado pasa solo a administrador.

@@ -211,6 +211,51 @@ select pg_temp.como('00000000-0000-0000-0000-00000000000f');
 insert into res select 'Otro usuario no usa invitaciones de otro email', not canjear_por_email();
 reset role;
 
+-- Datos de perfil
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+update perfiles set ficha='{"a":"García","mv":"600111222"}' where id='00000000-0000-0000-0000-00000000000e';
+insert into res select 'Entrenador guarda los datos de su perfil', (select ficha->>'mv' from perfiles where id=auth.uid())='600111222';
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+select guardar_mi_ficha(1,'{"mv":"611222333","e":"dep1@correo.es","dir":"C/ Mayor 1","cp":"05001","dni":"12345678Z","s":"F"}');
+insert into res select 'Deportista guarda sus datos de contacto', (select movil='611222333' and datos->>'cp'='05001' and dni='12345678Z' and sexo='F' from socios where id=1);
+select guardar_mi_ficha(1,'{"dni":"99999999R","n":"Otro"}');
+insert into res select 'Deportista NO cambia DNI ni nombre ya puestos', (select dni='12345678Z' and nombre='Dep Uno' from socios where id=1);
+do $$ begin perform guardar_mi_ficha(2,'{"mv":"1"}'); insert into res values('Deportista NO cambia la ficha de otro',false);
+ exception when raise_exception then insert into res values('Deportista NO cambia la ficha de otro',true); end $$;
+reset role;
+
+-- Eventos de entrenadores (el entrenador de prueba lleva Boxeo)
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into eventos(id,nombre,plazas,modalidades,creado_por) values (50,'Sparring Boxeo',10,array[(select id from modalidades where nombre='Boxeo')],'00000000-0000-0000-0000-00000000000e');
+insert into res select 'Entrenador crea un evento para su modalidad', exists(select 1 from eventos where id=50);
+do $$ begin insert into eventos(id,nombre,plazas,modalidades,creado_por) values (51,'Kick',10,array[(select id from modalidades where nombre='Kickboxing')],'00000000-0000-0000-0000-00000000000e'); insert into res values('Entrenador NO crea eventos de otra modalidad',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Entrenador NO crea eventos de otra modalidad',true); end $$;
+do $$ begin insert into eventos(id,nombre,plazas,modalidades,creado_por) values (52,'Suplanta',10,array[(select id from modalidades where nombre='Boxeo')],'00000000-0000-0000-0000-00000000000a'); insert into res values('Entrenador NO crea eventos a nombre de otro',false);
+ exception when insufficient_privilege or check_violation then insert into res values('Entrenador NO crea eventos a nombre de otro',true); end $$;
+update eventos set nombre='Examen cambiado' where id=1;
+insert into res select 'Entrenador NO modifica eventos del admin', (select nombre from eventos where id=1)='Examen prueba';
+update eventos set plazas=12 where id=50;
+insert into res select 'Entrenador modifica su evento', (select plazas from eventos where id=50)=12;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into inscripciones_evento(evento_id,socio_id) values (50,1);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+insert into res select 'Entrenador ve quién se apunta a su evento', exists(select 1 from inscripciones_evento where evento_id=50);
+delete from eventos where id=1;
+insert into res select 'Entrenador NO borra eventos del admin', exists(select 1 from eventos where id=1);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into res select 'Admin ve el evento del entrenador', exists(select 1 from eventos where id=50);
+update eventos set nombre='Sparring (admin)' where id=50;
+insert into res select 'Admin modifica el evento del entrenador', (select nombre from eventos where id=50)='Sparring (admin)';
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+delete from eventos where id=50;
+insert into res select 'Entrenador borra su evento', not exists(select 1 from eventos where id=50);
+reset role;
+
 -- El email del club solo es admin cuando está confirmado
 insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000c1','avilakickboxing@gmail.com');
 insert into res select 'Email del club sin confirmar NO es admin', (select rol from perfiles where id='00000000-0000-0000-0000-0000000000c1')='dep';
