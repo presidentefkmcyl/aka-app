@@ -749,7 +749,9 @@ create policy dipl_adm on storage.objects for all using (bucket_id = 'diplomas' 
 -- ---------- Cuotas mensuales: primer mes a pagar, pausas, aviso desde el día 6 y bloqueo desde el día 10 ----------
 -- pago_desde: primer mes que el deportista tiene que pagar. Cuota especial 0 = exento (sin avisos ni bloqueo).
 alter table socios add column if not exists pago_desde date not null
-  default greatest(date_trunc('month', now() at time zone 'Europe/Madrid')::date, date '2027-01-01');
+  default greatest(date_trunc('month', now() at time zone 'Europe/Madrid')::date, date '2026-12-01');
+-- Para probar la app se cobra ya diciembre de 2026 (pedido por el club el 1/12/2026)
+update socios set pago_desde = date '2026-12-01' where pago_desde > date '2026-12-01';
 
 -- Pausas: el admin desconecta a un deportista un mes que no va a entrenar (no paga ni puede reservar ese mes)
 create table if not exists pausas (
