@@ -794,3 +794,37 @@ end $$;
 drop trigger if exists control_cuota on reservas;
 create trigger control_cuota before insert on reservas for each row execute function public.control_cuota();
 revoke execute on function public.control_cuota() from public, anon, authenticated;
+
+-- ---------- Alta rápida desde «Pasar lista»: el entrenador de esa clase o el admin crea la ficha ----------
+-- Crea el socio en la clase y una invitación por email: al confirmar el correo y entrar, la cuenta queda
+-- aprobada y enlazada con la ficha (canjear_por_email). La contraseña la crea Supabase Auth, nunca esta tabla.
+create or replace function public.alta_en_clase(p_nombre text, p_apellidos text, p_email text, p_movil text,
+                                                p_modalidad int, p_tutor text default null) returns bigint
+language plpgsql security definer set search_path = public, extensions as $$
+declare s bigint; em text := lower(trim(coalesce(p_email, ''))); mn boolean := nullif(trim(coalesce(p_tutor, '')), '') is not null;
+begin
+  if not (mi_rol() = 'adm' or (mi_rol() = 'ent' and exists (select 1 from entrenador_modalidad
+          where entrenador_id = auth.uid() and modalidad_id = p_modalidad))) then
+    raise exception 'Alta: solo el administrador o el entrenador de esa clase'; end if;
+  if (select count(*) from socios where datos->>'alta_por' = auth.uid()::text and creado > now() - interval '1 day') >= 30 then
+    raise exception 'Alta: demasiadas altas hoy, habla con el club'; end if;
+  if length(trim(coalesce(p_nombre, ''))) < 2 or length(p_nombre) > 80 or length(coalesce(p_apellidos, '')) > 120
+     or length(coalesce(p_tutor, '')) > 160 or length(coalesce(p_movil, '')) > 40 then
+    raise exception 'Alta: revisa el nombre'; end if;
+  if em !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' or length(em) > 200 then raise exception 'Alta: el correo no es válido'; end if;
+  if exists (select 1 from perfiles where lower(email) = em) then
+    raise exception 'Alta: ese correo ya tiene cuenta en la app. Búscalo en la lista por su nombre'; end if;
+  if not exists (select 1 from modalidades where id = p_modalidad) then raise exception 'Alta: clase no válida'; end if;
+  insert into socios(nombre, apellidos, email, movil, menor, tutor_nombre, datos)
+  values (trim(p_nombre), trim(coalesce(p_apellidos, '')), em, nullif(trim(coalesce(p_movil, '')), ''), mn,
+          case when mn then trim(p_tutor) end,
+          jsonb_build_object('origen', 'Alta en clase', 'alta_por', auth.uid()::text))
+  returning id into s;
+  insert into socio_modalidad(socio_id, modalidad_id, principal) values (s, p_modalidad, true);
+  insert into invitaciones(codigo_hash, rol, socio_id, modalidades, email, caduca)
+  values (encode(digest(gen_random_uuid()::text || clock_timestamp()::text, 'sha256'), 'hex'),
+          case when mn then 'tut' else 'dep' end, s, '{}', em, now() + interval '60 days');
+  return s;
+end $$;
+revoke all on function public.alta_en_clase(text, text, text, text, int, text) from public, anon;
+grant execute on function public.alta_en_clase(text, text, text, text, int, text) to authenticated;
