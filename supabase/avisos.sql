@@ -52,7 +52,8 @@ language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform net.http_post(url := 'https://rxsreuvovnxpoeckoacn.supabase.co/functions/v1/push',
                         body := '{"enviar":true}'::jsonb,
-                        headers := '{"Content-Type":"application/json"}'::jsonb);
+                        headers := '{"Content-Type":"application/json"}'::jsonb,
+                        timeout_milliseconds := 20000);
   return null;
 exception when others then return null;   -- si falla el envío, el aviso sigue en la campana
 end $$;
@@ -197,3 +198,8 @@ language sql security definer set search_path = public as $$
   returning * $$;
 revoke execute on function public.avisos_tomar(int) from public, anon, authenticated;
 grant execute on function public.avisos_tomar(int) to service_role;
+
+-- La función «push» usa service_role: necesita leer y escribir sus tablas (este proyecto no da permisos por defecto)
+grant select, insert, update on push_cfg to service_role;
+grant select, delete on push_subs to service_role;
+grant select, update on avisos to service_role;
