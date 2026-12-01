@@ -776,6 +776,7 @@ language sql stable security definer set search_path = public as $$
   cross join lateral generate_series(x.pago_desde, date_trunc('month', hoy)::date, interval '1 month') g(m)
   where x.id = s and not x.baja and coalesce(x.cuota_especial, 1) <> 0
     and (g.m::date < date_trunc('month', hoy)::date or extract(day from hoy) >= umbral)
+    and (umbral < 10 or g.m::date >= date '2027-01-01')   -- diciembre de 2026 es de prueba: no bloquea
     and not exists (select 1 from pagos p where p.socio_id = s and p.mes = g.m::date)
     and not exists (select 1 from pausas z where z.socio_id = s and z.mes = g.m::date) $$;
 revoke execute on function public.meses_debe(bigint, date, int) from public, anon, authenticated;
