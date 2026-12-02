@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="strict-origin-when-cross-origin">
+<script>try{const q=new URLSearchParams(location.search).get('estilo');if(q)localStorage.setItem('aka_est',q);if(localStorage.getItem('aka_est')==='2')document.documentElement.classList.add('v2')}catch(e){}</script>
 <script>/* Seguridad (H-3): politica de contenido y anti-incrustacion cuando la app se sirve desde su propio dominio */
 (function(){var h=location.hostname;if(!/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(h))return;var m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rxsreuvovnxpoeckoacn.supabase.co https://www.fkmcyl.com; font-src 'self'; connect-src 'self' https://rxsreuvovnxpoeckoacn.supabase.co wss://rxsreuvovnxpoeckoacn.supabase.co https://www.fkmcyl.com; media-src 'self' blob: data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'";document.head.appendChild(m);if(window.top!==window.self){try{window.top.location=window.self.location.href}catch(e){document.documentElement.style.display='none'}}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -154,7 +155,39 @@ html.appfull,.appfull body{background:var(--app)}.appfull .phone{background:tran
 @media(horizontal-viewport-segments:2){.appfull .tabs{width:env(viewport-segment-width 0 0,232px)}}
 @media(vertical-viewport-segments:2){.appfull .view{padding-top:max(24px,env(viewport-segment-bottom 0 0,0px))}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
-.bioov{position:absolute;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;border-radius:inherit}.bioc{background:#10223e;color:var(--cyant);border-radius:22px;padding:26px 34px;text-align:center;display:grid;gap:10px;justify-items:center;font-weight:600}.afil{margin:18px 0 6px}.lgb{background:#fff;border-radius:12px;padding:6px 10px;display:inline-flex;align-items:center}.phbg{background-size:cover;background-position:center}.lhero{margin:-16px -16px 10px;padding:34px 16px 18px;display:grid;justify-items:center;color:#fff;border-radius:0 0 28px 28px;background:linear-gradient(180deg,#0b142488,#0b1424dd),url(img/foto3.jpg) center 30%/cover}.lhero .m{color:#d6e4f5}</style>
+.bioov{position:absolute;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;border-radius:inherit}.bioc{background:#10223e;color:var(--cyant);border-radius:22px;padding:26px 34px;text-align:center;display:grid;gap:10px;justify-items:center;font-weight:600}.afil{margin:18px 0 6px}.lgb{background:#fff;border-radius:12px;padding:6px 10px;display:inline-flex;align-items:center}.phbg{background-size:cover;background-position:center}.lhero{margin:-16px -16px 10px;padding:34px 16px 18px;display:grid;justify-items:center;color:#fff;border-radius:0 0 28px 28px;background:linear-gradient(180deg,#0b142488,#0b1424dd),url(img/foto3.jpg) center 30%/cover}.lhero .m{color:#d6e4f5}
+/* Estilo 2027 (más sencillo): mismos colores, fondos lisos, sin desenfoques ni fotos detrás del texto */
+html.v2{--card:#12233f;--card2:rgba(255,255,255,.06);--line:rgba(255,255,255,.09);--sh:none;--mute:#a9b8cf}
+html.v2 body{background:var(--bg)}
+html.v2 .screen,html.v2 .screen[data-t]{background:linear-gradient(180deg,#0d1c33 0%,#0a1628 60%)}
+html.v2 .card,html.v2 .tile,html.v2 .prod,html.v2 details,html.v2 .step,html.v2 .disc,html.v2 .seg,html.v2 .days button,html.v2 .tabs{-webkit-backdrop-filter:none;backdrop-filter:none}
+html.v2 .card,html.v2 .tile,html.v2 .prod,html.v2 details{border-radius:16px;box-shadow:none;border-color:var(--line)}
+html.v2 .card{padding:16px}
+html.v2 .tile{min-height:84px}
+html.v2 .disc{background:var(--card);border-left-width:4px;border-radius:16px;box-shadow:none}
+html.v2 .days button{background:var(--card);box-shadow:none;border-radius:12px}
+html.v2 .days button.on{background:var(--cyan);border-color:var(--cyan)}
+html.v2 h2{font:700 24px/1.15 Poppins,sans-serif;letter-spacing:-.4px;margin:14px 0 14px}
+html.v2 h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--mute);margin:24px 0 8px}
+html.v2 .btn{border-radius:12px;font-weight:600;box-shadow:none}
+html.v2 .btn.ghost{background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+html.v2 .seg{background:var(--card);border-radius:12px}
+html.v2 .seg button{border-radius:9px}
+html.v2 .seg button.on{background:var(--cyan);color:#04121c;box-shadow:none}
+html.v2 .tabs{background:#0b1628;border-top:1px solid var(--line);box-shadow:none}
+html.v2 .tabs button.on{color:var(--cyan)}
+html.v2 .tabs .mid span.ic{box-shadow:none}
+html.v2 .hero{border-radius:20px;box-shadow:none}
+html.v2 input,html.v2 select{background:#0e1d34;border-color:rgba(255,255,255,.12);border-radius:10px}
+html.v2 input:focus,html.v2 select:focus{border-color:var(--cyan);outline:none}
+html.v2 .li{border-color:var(--line)}
+html.v2 .sheet .box{background:#12233f;border-radius:22px 22px 0 0}
+html.v2 .bub{box-shadow:none;background:var(--card)}
+html.v2 .compose{background:#0a1628}
+html.v2 .step{box-shadow:none;background:var(--card);border-radius:12px}
+html.v2 .pill{font-weight:600}
+html.v2 .lhero{border-radius:0 0 22px 22px}
+</style>
 </head>
 <body>
 <div class="wrap">
