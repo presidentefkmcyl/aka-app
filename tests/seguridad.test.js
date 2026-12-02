@@ -27,7 +27,8 @@ ok(x===0,'Ningún nombre malicioso ejecuta código (XSS bloqueado), ejecuciones:
 ok(errs.length===0,'Sin errores de JavaScript'+(errs.length?': '+errs.join(' | '):''));
 // 2) Secretos: no hay claves, tokens ni contraseñas escritas en el código
 const src=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
-ok(!/(api[_-]?key|secret|bearer\s+[a-z0-9]|sk-[a-z0-9]{10}|password\s*[:=]\s*['"][^'"]+)/i.test(src),'No hay secretos escritos en el código');
+// «apikey:SBCFG.key» es la clave pública de Supabase (puede estar en el cliente); la clave secreta y la service_role no
+ok(!/(api[_-]?key\s*[:=]\s*['"]|secret|service_role|sb_secret_|bearer\s+[a-z0-9]|sk-[a-z0-9]{10}|password\s*[:=]\s*['"][^'"]+)/i.test(src),'No hay secretos escritos en el código');
 // 3) El rol de administrador NO debe poder obtenerse solo escribiendo el email (fallará hasta que haya backend)
 const p2=await b.newPage();await p2.goto(`http://localhost:${port}/__test.html`);await p2.waitForTimeout(500);
 await p2.evaluate(()=>{localStorage.setItem('aka_role','adm');localStorage.setItem('aka_bio','1')});await p2.reload();await p2.waitForTimeout(500);
