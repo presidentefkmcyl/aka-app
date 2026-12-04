@@ -1,0 +1,28 @@
+# Pruebas automáticas de la app: se ejecutan en cada cambio y en cada PR.
+# Si algo falla, GitHub lo marca en rojo antes de fusionar.
+name: Pruebas de la app
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar Playwright
+        run: |
+          npm i --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Comprobar que el código JavaScript no tiene errores de escritura
+        run: |
+          node -e "const s=require('fs').readFileSync('index.html','utf8');const b=[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);b.forEach((c,i)=>{try{new Function(c)}catch(e){console.error('Bloque '+i+': '+e.message);process.exit(1)}});console.log('Sintaxis correcta en '+b.length+' bloques')"
+      - name: Seguridad (modo demostración)
+        run: node tests/seguridad.test.js
+      - name: App con datos reales (deportista, entrenador y administrador)
+        run: node tests/app_real.e2e.js
