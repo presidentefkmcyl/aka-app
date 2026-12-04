@@ -90,6 +90,10 @@ try{
  await clk(pg,'#view [data-aseg="pagos"]');await pg.waitForTimeout(300);t=await txt(pg);
  ok(/Cuotas de enero 2027/.test(t),'Pagos muestra el mes en curso');
  ok(await pg.evaluate(()=>[...document.querySelectorAll('#view *')].every(e=>e.getBoundingClientRect().right<=innerWidth+1)),'Nada se sale de la pantalla');
+ await clk(pg,'#view [data-aseg="coach"]');await pg.waitForTimeout(400);t=await txt(pg);
+ ok(/Administradores/i.test(t)&&/Dar rol de administrador/i.test(t)&&await pg.evaluate(()=>!!document.querySelector('#nad')),'Entrenadores: sección para dar el rol de administrador');
+ await pg.selectOption('#nad','new');await pg.fill('#nad-em','nuevo@correo.es');await clk(pg,'[data-newadm]');await pg.waitForTimeout(800);
+ ok(log.some(l=>/\/rpc\/crear_invitacion .*"para_rol":"adm"/.test(l)),'Invitar a un administrador nuevo crea una invitación de administrador');
  ok(!errs.length,'Administrador: sin errores de JavaScript'+(errs.length?': '+errs.join(' | '):''));await ctx.close();
 }catch(e){ok(false,'Error en la prueba: '+e.message)}
 await b.close();srv.close();console.log(fail?`\n${fail} pruebas fallan`:'\nTodo correcto');process.exit(fail?1:0)})();
