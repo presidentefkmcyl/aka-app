@@ -11,7 +11,7 @@ const UID='11111111-1111-1111-1111-111111111111';
 const NOW=new Date('2027-01-13T10:00:00+01:00'); // miércoles, 10:00 en Ávila
 
 async function abrir(b,base,rol){
- const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'Europe/Madrid',locale:'es-ES'});
+ const ctx=await b.newContext({acceptDownloads:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'Europe/Madrid',locale:'es-ES'});
  const user={id:UID,aud:'authenticated',role:'authenticated',email:'prueba@correo.es',user_metadata:{pw_ok:true},app_metadata:{}};
  const exp=Math.floor(NOW/1000)+3600*24*365;
  await ctx.addInitScript(([u,e])=>{localStorage.setItem('sb-rxsreuvovnxpoeckoacn-auth-token',JSON.stringify({access_token:'x.y.z',refresh_token:'r',expires_at:e,expires_in:3600,token_type:'bearer',user:u}))},[user,exp]);
@@ -81,6 +81,14 @@ try{
  ({ctx,pg,log,errs}=await abrir(b,base,'ent'));
  ok(await pg.evaluate(()=>document.querySelector('#tabs .mid')?.dataset.go==='timer'),'Entrenador: el Timer sigue en el centro');
  await clk(pg,'#tabs [data-go="reservar"]');await pg.waitForTimeout(300);
+ // Pasar lista: descargar la lista de asistencia en PDF y Excel
+ await pg.evaluate(()=>{const b=[...document.querySelectorAll('#view [data-list]')].find(x=>x.closest('.cls').innerText.includes('11:30'));b&&b.click()});await pg.waitForTimeout(400);t=await txt(pg);
+ ok(/Pasar lista/.test(t)&&/1 apuntados/.test(t)&&await pg.evaluate(()=>!!document.querySelector('[data-exp^="lista|"][data-exp$="|pdf"]')&&!!document.querySelector('[data-exp^="lista|"][data-exp$="|xlsx"]')),'Pasar lista: botones para descargar en PDF y Excel');
+ await clk(pg,'#view .rg [data-pi],#view [data-pi]');await pg.waitForTimeout(300);await clk(pg,'#view [data-pres]');await pg.waitForTimeout(600);
+ let dl=pg.waitForEvent('download');await clk(pg,'[data-exp^="lista|"][data-exp$="|pdf"]');let f=await dl;let buf=fs.readFileSync(await f.path());
+ ok(/^Asistencia_Kickboxing_manana_2027-01-13_11h30\.pdf$/.test(f.suggestedFilename())&&buf.slice(0,5).toString()==='%PDF-'&&/LISTA DE ASISTENCIA/.test(buf.toString('latin1'))&&/Prueba Real/.test(buf.toString('latin1')),'Lista de asistencia en PDF ('+f.suggestedFilename()+')');
+ dl=pg.waitForEvent('download');await clk(pg,'[data-exp^="lista|"][data-exp$="|xlsx"]');f=await dl;buf=fs.readFileSync(await f.path());
+ ok(/\.xlsx$/.test(f.suggestedFilename())&&buf.slice(0,2).toString()==='PK'&&buf.toString('utf8').includes('Prueba Real')&&buf.toString('utf8').includes('Presente'),'Lista de asistencia en Excel con quién estuvo presente');
  ok(!errs.length,'Entrenador: sin errores de JavaScript'+(errs.length?': '+errs.join(' | '):''));await ctx.close();
 
  // ---------- Administrador ----------
