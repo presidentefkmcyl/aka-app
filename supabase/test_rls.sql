@@ -286,6 +286,45 @@ insert into res select 'Email del club sin confirmar NO es admin', (select rol f
 update auth.users set email_confirmed_at=now() where id='00000000-0000-0000-0000-0000000000c1';
 insert into res select 'Email del club confirmado pasa a admin', (select rol='adm' and aprobado from perfiles where id='00000000-0000-0000-0000-0000000000c1');
 
+-- Dar y quitar el rol de entrenador a un socio con cuenta (cambiar_entrenador)
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+do $$ begin perform cambiar_entrenador(auth.uid(), true, '{}'); insert into res values('Deportista NO puede hacerse entrenador',false);
+ exception when others then insert into res values('Deportista NO puede hacerse entrenador',true); end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000e');
+do $$ begin perform cambiar_entrenador('00000000-0000-0000-0000-00000000000f', true, '{}'); insert into res values('Entrenador NO puede dar el rol de entrenador',false);
+ exception when others then insert into res values('Entrenador NO puede dar el rol de entrenador',true); end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select cambiar_entrenador('00000000-0000-0000-0000-00000000000f', true, array[(select id from modalidades where nombre='Kickboxing')]);
+reset role;
+insert into res select 'Admin hace entrenador a un socio con cuenta, con sus clases',
+ (select rol='ent' and aprobado from perfiles where id='00000000-0000-0000-0000-00000000000f')
+ and exists(select 1 from entrenador_modalidad where entrenador_id='00000000-0000-0000-0000-00000000000f' and modalidad_id=(select id from modalidades where nombre='Kickboxing'))
+ and exists(select 1 from roles_historial where usuario='00000000-0000-0000-0000-00000000000f' and rol_nuevo='ent');
+select pg_temp.como('00000000-0000-0000-0000-00000000000f');
+insert into res select 'El socio hecho entrenador ve a los alumnos de su clase', exists(select 1 from socios where id=4);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select cambiar_entrenador('00000000-0000-0000-0000-00000000000f', false);
+reset role;
+insert into res select 'Admin quita el rol de entrenador: vuelve a deportista y sin clases',
+ (select rol='dep' from perfiles where id='00000000-0000-0000-0000-00000000000f')
+ and not exists(select 1 from entrenador_modalidad where entrenador_id='00000000-0000-0000-0000-00000000000f');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select cambiar_entrenador(auth.uid(), true, array[(select id from modalidades where nombre='Boxeo')]);
+reset role;
+insert into res select 'Un administrador hecho entrenador sigue siendo administrador',
+ (select rol='adm' from perfiles where id='00000000-0000-0000-0000-00000000000a')
+ and exists(select 1 from entrenador_modalidad where entrenador_id='00000000-0000-0000-0000-00000000000a');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select cambiar_entrenador(auth.uid(), false);
+reset role;
+insert into res select 'Quitar clases a un administrador no le quita el rol de administrador',
+ (select rol='adm' from perfiles where id='00000000-0000-0000-0000-00000000000a')
+ and not exists(select 1 from entrenador_modalidad where entrenador_id='00000000-0000-0000-0000-00000000000a');
+
 select (case when ok then '✓ ' else '✗ ' end)||prueba as resultado from res;
 select count(*) filter (where ok) || ' de ' || count(*) || ' pasan' as total from res;
 rollback;
