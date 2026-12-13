@@ -8,7 +8,7 @@
 (function(){var h=location.hostname;if(!/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(h))return;var m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rxsreuvovnxpoeckoacn.supabase.co https://www.fkmcyl.com; font-src 'self'; connect-src 'self' https://rxsreuvovnxpoeckoacn.supabase.co wss://rxsreuvovnxpoeckoacn.supabase.co https://www.fkmcyl.com; media-src 'self' blob: data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'";document.head.appendChild(m);if(window.top!==window.self){try{window.top.location=window.self.location.href}catch(e){document.documentElement.style.display='none'}}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>App Club AKA</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="img/icon-180.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AKA"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1c33">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="img/icon-180.png?v=2"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AKA"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#eef6fd">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* VOICE: club deportivo, enérgico pero claro; textos cortos en español de tú.
@@ -16,7 +16,7 @@
    PICTURE: un móvil real con la app funcionando; cada pantalla se toca de verdad.
    COLOUR and TYPE: fondo #f4f6fb, tarjetas #fff, noche #0b1424, cian #22b4ee, oro #ffc83a, rojo #f0352f; Poppins (títulos 800) + Bebas Neue en cifras.
    LAYOUT: explicación a la izquierda, teléfono a la derecha; en móvil la app ocupa toda la pantalla. */
-:root{color-scheme:dark;--bg:#0a1628;--app:#0d1c33;--card:rgba(14,30,54,.74);--card2:rgba(255,255,255,.10);--line:rgba(255,255,255,.13);--ink:#f4f7ff;--mute:#b3c1d8;--cyan:#33c9ff;--cyant:#6fd5ff;--gold:#ffd23f;--goldt:#ffd23f;--red:#ff3b3b;--pink:#ff4fb0;--green:#3ddc84;--greent:#5ee59a;--night:#0b1424;--sh:0 8px 24px -10px #00000080;--ph:url(img/foto4.jpg)}
+:root{color-scheme:light;--bg:#e6f2fc;--app:#eef6fd;--card:#fff;--card2:#e2eff9;--line:#bcd6ec;--ink:#0c2340;--mute:#4a5f7d;--cyan:#3cb4ee;--cyant:#0a5f9e;--edge:#0a5f9e;--gold:#ffc83a;--goldt:#8a5700;--red:#d92d27;--pink:#d6338a;--green:#2fbf71;--greent:#13703d;--night:#0c2340;--sh:0 8px 24px -10px #00000080;--ph:url(img/foto4.jpg)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#16457a 0,transparent 60%),var(--bg);color:var(--ink);font:15px/1.5 Poppins,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
@@ -210,6 +210,106 @@ html.hc .card{border:1px solid var(--line)}
 html.hc .tabs{background:#0b1a30}
 .vtog{min-height:40px;padding:4px 14px}
 @media(max-width:370px){[data-aseg]{font-size:12.5px;padding-left:2px;padding-right:2px}}
+/* Estilo azul claro (13/12/2026): fondo azul cielo, tarjetas blancas, azul claro del club como color principal,
+   rojo para Reservar/avisos y oro para pendientes. Listas más compactas y contornos marcados en botones y enlaces. */
+html.v2{--bg:#e6f2fc;--app:#eef6fd;--card:#fff;--card2:#e2eff9;--line:#bcd6ec;--sh:0 1px 2px #0c234014;--mute:#4a5f7d;--ink:#0c2340}
+html.v2 body{background:var(--bg)}
+html.v2 .screen,html.v2 .screen[data-t]{background:linear-gradient(180deg,#eef6fd 0%,#e3f0fb 100%)}
+html.v2 .phone{background:#0c2340;box-shadow:0 0 0 2px #9cc3e4,0 40px 80px -20px #0c234066}
+html.v2 .card,html.v2 .tile,html.v2 .prod,html.v2 details,html.v2 .disc,html.v2 .step{background:var(--card);border:1px solid var(--line);box-shadow:var(--sh)}
+html.v2 .card{padding:12px 14px}
+html.v2 .tile{min-height:76px;padding:12px}
+html.v2 .hero{border:0}
+/* Botones: borde de 2 px siempre visible; el principal relleno azul claro con texto azul noche */
+html.v2 .btn{background:var(--cyan);color:#06223a;border:2px solid var(--edge);font-weight:700}
+html.v2 .btn:hover{background:#2aa6e4}
+html.v2 .btn:active{transform:translateY(1px)}
+html.v2 .btn.ghost{background:#fff;color:var(--edge);border:2px solid var(--edge);box-shadow:none}
+html.v2 .btn.ghost:hover{background:#e2f1fc}
+html.v2 .btn.red{background:var(--red);color:#fff;border-color:#9e1a16}
+html.v2 .btn[style*="background:var(--gold)"]{border-color:#b07a00;color:#1a1400}
+html.v2 .btn[style*="background:transparent"]{background:#fff!important}
+html.v2 .btn[disabled]{opacity:.45}
+/* Enlaces y botones de texto: azul oscuro y subrayados */
+html.v2 a{color:var(--cyant);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
+html.v2 .back{color:var(--cyant);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+html.v2 button.m[style*="var(--cyant)"],html.v2 button.link,html.v2 .link{color:var(--cyant)!important;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
+/* Foco de teclado bien visible */
+html.v2 button:focus-visible,html.v2 a:focus-visible,html.v2 input:focus-visible,html.v2 select:focus-visible,html.v2 summary:focus-visible{outline:3px solid var(--edge);outline-offset:2px}
+/* Elementos que se pueden tocar (tarjetas-botón, opciones) con contorno más marcado */
+html.v2 button.card,html.v2 button.tile,html.v2 button.disc{border:1.5px solid #8fb8dc}
+html.v2 button.card:hover,html.v2 button.tile:hover,html.v2 button.disc:hover{border-color:var(--edge)}
+html.v2 .disc{border-left:5px solid var(--c);min-height:54px;padding:9px 12px}
+html.v2 .seg{background:var(--card2);border:1.5px solid #8fb8dc;border-radius:12px;padding:3px}
+html.v2 .seg button{color:#2b4566;min-height:38px;padding:6px}
+html.v2 .seg button.on{background:var(--cyan);color:#06223a;box-shadow:inset 0 0 0 2px var(--edge)}
+html.v2 .days button{background:#fff;border:1.5px solid #8fb8dc}
+html.v2 .days button.on{background:var(--cyan);border:2px solid var(--edge);color:#06223a}
+html.v2 .role{background:#fff;border:1.5px solid #8fb8dc}
+html.v2 .role button.on{background:var(--cyan);color:#06223a;box-shadow:inset 0 0 0 2px var(--edge)}
+html.v2 .pill{border:1px solid #0c234026}
+html.v2 summary{color:var(--ink)}
+html.v2 summary::marker{color:var(--cyant)}
+html.v2 .chk{border:2px solid #6f9cc4;background:#fff}
+html.v2 .chk.on{background:var(--green);border-color:var(--greent);color:#04210f}
+/* Formularios */
+html.v2 input,html.v2 select{background:#fff;color:var(--ink);border:1.5px solid #8fb8dc;border-radius:10px}
+html.v2 input:focus,html.v2 select:focus{border-color:var(--edge);box-shadow:0 0 0 3px #3cb4ee40}
+html.v2 input::placeholder{color:#6b7f99}
+/* Barra inferior / lateral */
+html.v2 .tabs{background:#fff;border-top:1.5px solid var(--line);box-shadow:0 -2px 10px #0c23400f}
+html.v2 .tabs button{color:#4a5f7d}
+html.v2 .tabs button.on{color:var(--cyant);font-weight:700}
+html.v2 .tabs .mid span.ic{background:var(--red);border:2px solid #9e1a16}
+@media(min-width:768px){html.v2.appfull .tabs button.on,html.v2 .appfull .tabs button.on{background:#d7ecfb;box-shadow:inset 3px 0 0 var(--edge)}html.v2.appfull .tabs,html.v2 .appfull .tabs{border-top:0;border-right:1.5px solid var(--line)}}
+/* Listas compactas */
+html.v2 .li{padding:8px 4px;min-height:44px;gap:10px;border-bottom:1px solid var(--line)}
+html.v2 .chat{padding:7px 0;gap:10px;border-bottom:1px solid var(--line)}
+html.v2 .chat .av,html.v2 .av{width:40px;height:40px}
+html.v2 details{padding:8px 12px;margin-bottom:6px;border-radius:12px}
+html.v2 td{padding:5px 0}
+html.v2 .cls{margin-bottom:6px;gap:10px}
+html.v2 .cls .h{padding-top:8px}
+html.v2 .cls .card{padding:10px 12px}
+html.v2 .bar{margin:6px 0}
+html.v2 h2{margin:10px 0 10px;color:var(--ink)}
+html.v2 h3{margin:18px 0 6px;color:#3d5576}
+html.v2 .msgs{gap:6px}
+/* Superficies que antes eran oscuras */
+html.v2 .sheet{background:#0c234066}
+html.v2 .sheet .box{background:#fff;border-top:3px solid var(--cyan)}
+html.v2 .bioc{background:#fff;color:var(--cyant);border:2px solid var(--edge)}
+html.v2 .compose{background:var(--app)}
+html.v2 .bub{background:#fff;border:1px solid var(--line)}
+html.v2 .bub.me{background:var(--cyan);color:#06223a;border-color:var(--edge)}
+html.v2 .toast{background:#13703d;color:#fff;border:2px solid #0b4d29}
+html.v2 .toast.err{background:var(--red);border-color:#9e1a16}
+html.v2 .lockov{background:var(--bg)}
+html.v2 .step{border-radius:12px}
+html.v2 .step .pm button{background:var(--card2);border:1.5px solid #8fb8dc;color:var(--cyant)}
+html.v2 .skel i{background:linear-gradient(90deg,#dbeaf6,#eef6fd,#dbeaf6);background-size:200% 100%}
+html.v2 #tmini{background:#fff!important;border:2px solid var(--edge)!important}
+html.v2 circle[stroke="#ffffff26"]{stroke:#cfe2f3}
+html.v2 [style*="outline:2px solid #fff"]{outline-color:var(--edge)!important}
+html.v2 .bar{background:#dbe9f5}
+html.v2 .whb{border-color:#fff}
+/* Alto contraste en claro: fondos lisos, bordes oscuros y texto casi negro */
+html.v2.hc{--card:#fff;--card2:#e6f0f8;--line:#33506f;--mute:#1c3352;--ink:#02101f;--cyant:#004a85;--edge:#003a6b}
+html.v2.hc .screen{background:#f4f9fd!important}
+html.v2.hc .hero{background:var(--night)!important;color:#fff;border:2px solid var(--line)}
+html.v2.hc .hero .m,html.v2.hc .hero [style*="#cfe6ff"]{color:#e6eef8!important}
+html.v2.hc .disc{background:#fff!important;color:var(--ink);border:2px solid var(--line);border-left:6px solid var(--c)}
+html.v2.hc .card,html.v2.hc .tile,html.v2.hc details{border:2px solid var(--line)}
+html.v2.hc .tabs{background:#fff}
+html.v2 [style*="background:#ffd23f14"]{background:#fff7dc!important}
+html.v2 [style*="background:#33c9ff12"]{background:#e8f5fd!important}
+/* Logos blancos del club sobre fondo claro: van en una placa azul noche */
+html.v2 .lockc>img[src*="aka-word"]{background:var(--night);border-radius:14px;padding:10px 16px;box-sizing:content-box}
+html.v2 .view>div:not(.hero):not(.lhero)>img[src*="shark"]{background:var(--night);border-radius:50%;padding:12px}
+html.v2 .li .m,html.v2 .chat .m{line-height:1.35}
+html.v2 button.pill{border:1.5px solid #8fb8dc;color:var(--edge)}
+html.v2 button.pill:hover{border-color:var(--edge)}
+html.v2.hc .disc img{background:var(--night);border-radius:8px;padding:3px}
 </style>
 </head>
 <body>
@@ -845,7 +945,7 @@ const fnm=st.role==='ent'?coach().n.split(' ')[0]:w.n.split(' ')[0],hoy=TODAY.to
 ${(st.role==='dep'||st.role==='tut')&&SRV()&&MB[mbk()].sid&&(!MB[mbk()].dni||!MB[mbk()].dom)?`<button class="card" data-go="perfil" data-sub="general" style="width:100%;text-align:left;margin-top:12px;border-color:var(--cyan);background:#33c9ff14"><b>📝 Completa tu perfil</b><div class="m">Faltan datos como el DNI o el domicilio${st.role==='tut'?' del menor':''}. Toca aquí para rellenarlos.</div></button>`:''}${(st.role==='dep'||st.role==='tut')&&!PHOTO[who().n]?`<button class="card" data-go="perfil" data-sub="foto" style="width:100%;text-align:left;margin-top:12px;border-color:var(--goldt);background:#ffd23f14"><b>📷 Sube tu foto de perfil</b><div class="m">La verán tus entrenadores en tus clases. Toca aquí.</div></button>`:''}${st.role==='ent'&&!coOk(coach())?`<button class="card" data-go="perfil" style="width:100%;text-align:left;margin-top:12px;border-color:var(--goldt);background:#ffd23f14"><b>⚠️ Completa tu perfil de entrenador</b><div class="m">Faltan datos obligatorios (DNI, tallas…). Toca aquí.</div></button>`:''}${st.role==='ent'?`<button class="hero" style="width:100%;text-align:left;margin-top:14px" data-go="alumnos"><div class="t">Mis alumnos</div><div class="m" style="color:#cfe6ff">Datos de contacto, pagos y licencias de tus clases</div><img src="img/shark.png" alt="" style="width:90px"></button>`:''}
 ${st.role==='ent'?'':`<div class="grid" style="margin-top:14px">${[['ficha','Ficha de socio'],['licencia','Licencia'],['cuotas','Mis cuotas']].map(([g,t])=>`<button class="btn ghost" data-go="${g}">${t}</button>`).join('')}</div>`}${AFIL('Club afiliado a la FKMCYL y a la FEKM',1)}
 <h2 style="margin-top:16px">${st.role==='adm'?'Entrenamientos':st.role==='ent'?'Mis clases':'Mis entrenamientos'}</h2><div class="m" style="margin:-8px 0 12px">Temporada ${SEAS.l} · CUM Carlos Sastre</div>
-<div style="display:grid;gap:10px">${DI.map((x,i)=>x.del?'':!okDisc(i)?'':`<button class="disc" data-disc="${i}" style="--c:${x.c};${x.ph?`background:linear-gradient(90deg,color-mix(in srgb,${x.c} 22%,var(--card)) 0%,var(--card) 48%,#0b1a3066 75%,#0b1a3022),url(img/${x.ph}) right center/cover`:''}"><span class="sp"><b class="dn">${esc(x.n)}</b><span class="m">${x.h}</span></span><img src="img/${x.lg}" alt="" style="height:${x.lg==='shark.png'?40:30}px;max-width:84px;object-fit:contain;flex:none"></button>`).join('')}</div>
+<div style="display:grid;gap:10px">${DI.map((x,i)=>x.del?'':!okDisc(i)?'':`<button class="disc" data-disc="${i}" style="--c:${x.c};${x.ph?`background:linear-gradient(90deg,color-mix(in srgb,${x.c} 22%,var(--card)) 0%,var(--card) 60%,#ffffff99 80%,#ffffff22),url(img/${x.ph}) right center/cover`:''}"><span class="sp"><b class="dn">${esc(x.n)}</b><span class="m">${x.h}</span></span><img src="img/${x.lg}" alt="" style="height:${x.lg==='shark.png'?40:30}px;max-width:84px;object-fit:contain;flex:none"></button>`).join('')}</div>
 ${st.role!=='ent'?cuoHome():''}
 <h3>Próximos eventos</h3>${EV.map((e,i)=>[e,i]).filter(([e])=>evOk(e)).slice(0,2).map(([e,i])=>evCard(e,i)).join('')}${SRV()&&!st.newsOk?'':`<div class="row" style="margin-top:16px"><h3 class="sp" style="margin:0">Noticias del club</h3><button class="m" data-go="noticias" style="color:var(--cyant);padding:8px 0">Ver todas ›</button></div>
 <div class="days" style="gap:10px;margin-top:6px">${NEWS.map((n,i)=>`<button data-news="${i}" style="display:block;flex:none;width:230px;text-align:left;color:#fff;box-shadow:var(--sh);background:linear-gradient(180deg,#0b142411,#0b1424e6 75%),url('${nImg(n)}') center/cover;border:1px solid var(--line);border-bottom:3px solid ${n.c};border-radius:16px;padding:12px;padding-top:60px;scroll-snap-align:start"><span class="m">${esc(n.d)}</span><b style="display:block;margin-top:4px;font:600 14px/1.3 Poppins,sans-serif">${esc(n.t)}</b></button>`).join('')}</div>`}
