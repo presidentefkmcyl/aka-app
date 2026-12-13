@@ -310,6 +310,46 @@ html.v2 .li .m,html.v2 .chat .m{line-height:1.35}
 html.v2 button.pill{border:1.5px solid #8fb8dc;color:var(--edge)}
 html.v2 button.pill:hover{border-color:var(--edge)}
 html.v2.hc .disc img{background:var(--night);border-radius:8px;padding:3px}
+/* Compacto (13/12/2026): Timer en una pantalla y menos scroll en toda la app */
+.tset{gap:8px}
+.tcfg{width:100%;padding:4px 12px!important}
+.trow{display:flex;align-items:center;gap:3px;min-height:48px;border-bottom:1px solid var(--line)}
+.trow .tlb{flex:1;font-weight:600;font-size:14.5px;white-space:nowrap;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;line-height:1.1}
+.trow .tlb i{width:10px;height:10px;border-radius:50%;flex:none}
+.trow .tlb small{display:block;font-weight:400;font-size:12px;margin-top:2px}
+.tpm{width:34px!important;min-height:36px!important;padding:0!important;border-radius:10px!important;font-size:18px;line-height:1}
+.tdg{font:400 30px/1 'Bebas Neue';min-width:28px;text-align:center}
+.tin{width:52px!important;min-height:36px!important;padding:2px!important;font:400 26px/1 'Bebas Neue'!important}
+.tpre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:8px 0}
+.tpre::-webkit-scrollbar{display:none}
+.tpre .pill{padding:6px 2px;font-size:13px;background:var(--card2);color:var(--ink)}
+.tpre .pill.on{background:var(--cyan);color:#06223a;border-color:var(--edge)}
+.tsnd summary{padding:2px 0}
+.tsg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 8px;align-items:center;margin-top:8px;font-size:13px;color:var(--mute)}
+.tsg select{min-height:38px;padding:6px 8px;font-size:15px}
+/* Formularios y tarjetas más compactos en toda la app */
+html.v2 label{gap:2px;margin-bottom:7px;font-size:13px}
+html.v2 input,html.v2 select{min-height:40px;padding:7px 10px}
+html.v2 .btn{min-height:42px;padding:8px 14px}
+html.v2 .card{padding:10px 12px}
+html.v2 .tile{min-height:68px;padding:10px 12px}
+html.v2 h2{font-size:22px;margin:8px 0 8px}
+html.v2 h3{margin:14px 0 6px}
+html.v2 .hero{padding:12px 14px}
+html.v2 .view{padding-bottom:16px}
+html.v2 .grid{gap:8px}
+html.v2 details{margin-bottom:6px}
+html.v2 .seg button{min-height:36px}
+html.v2 .back{min-height:36px;padding:4px 0}
+html.v2 [style*="display:grid;gap:10px"]{gap:8px!important}
+html.v2 [style*="margin-top:14px"]{margin-top:10px!important}
+html.v2 [style*="margin-bottom:12px"]{margin-bottom:8px!important}
+html.v2 [style*="margin-bottom:10px"]{margin-bottom:7px!important}
+/* Barra inferior: que el botón rojo no se corte al desplazar; sin rebote de la página en iPhone */
+html,body{overscroll-behavior:none}
+.view{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+.tabs{position:relative;z-index:4;overflow:visible}
+.appfull,.appfull body{height:100%;overflow:hidden}
 </style>
 </head>
 <body>
@@ -1306,17 +1346,20 @@ const sndW=()=>QT?0:SW[st.sw||'tablillas'][1](),sndE=n=>QT?0:(SE[st.se]||SE.camp
 function beep(f,d){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 const mmss=s=>{s=Math.max(0,s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 const tTot=()=>tm.rounds*tm.work+(tm.rounds-1)*tm.rest;
-function tEd(k,l,c){const v=tm[k],m=Math.floor(v/60),s=v%60,B=(a,t)=>`<button class="btn ghost" style="width:40px;padding:0;min-height:40px" data-t="${k}:${a}" aria-label="${t}">${a.endsWith('+')?'+':'−'}</button>`;
-return `<div class="card" style="width:100%;border-left:4px solid ${c}"><b>${l}</b><div class="row" style="gap:6px;margin-top:8px;justify-content:center">${B('m-','Menos minutos')}<div style="text-align:center"><div style="font:400 40px/1 'Bebas Neue'">${String(m).padStart(2,'0')}</div><div class="m" style="font-size:12px">min</div></div>${B('m+','Más minutos')}<span style="font:400 40px/1 'Bebas Neue';padding:0 4px">:</span>${B('s-','Menos segundos')}<div style="text-align:center"><div style="font:400 40px/1 'Bebas Neue'">${String(s).padStart(2,'0')}</div><div class="m" style="font-size:12px">seg</div></div>${B('s+','Más segundos')}</div></div>`}
-function tHTML(){if(tm.phase==='setup')return `<h2>Timer Box</h2><div class="timer">
-<div class="card" style="width:100%;text-align:center;color:#fff;border:0;background:linear-gradient(135deg,#0b2f52ee,#0b1424dd 70%),url(img/foto5.jpg) center/cover"><div class="m" style="color:#cfe6ff">Tiempo total</div><div style="font:400 64px/1 'Bebas Neue'">${mmss(tTot())}</div><div class="m">${tm.rounds} rondas × ${mmss(tm.work)} + ${tm.rounds-1} descansos × ${mmss(tm.rest)}</div></div>
-<div class="card row" style="width:100%"><div class="sp"><b>Rondas</b><div class="m">De 1 a 99</div></div><button class="btn ghost" style="width:44px;padding:0" data-t="r-" aria-label="Menos rondas">−</button><input id="rin" type="number" inputmode="numeric" min="1" max="99" value="${tm.rounds}" aria-label="Número de rondas" style="width:72px;text-align:center;font:400 30px/1 'Bebas Neue';padding:6px"><button class="btn ghost" style="width:44px;padding:0" data-t="r+" aria-label="Más rondas">+</button></div>
-${tEd('work','Tiempo de ronda','var(--green)')}${tEd('rest','Tiempo de descanso','var(--red)')}
-<div class="card row" style="width:100%;gap:12px;border-left:4px solid #3d8bff">${whBtn(76)}<div class="sp" style="display:grid;gap:6px"><b>Silbato</b><div class="m" style="font-size:12px">Púlsalo cuando quieras, también con el timer en marcha.</div><select id="wt" aria-label="Tono del silbato">${Object.entries(WT).map(([k,[n]])=>`<option value="${k}"${wtK()===k?' selected':''}>${n}</option>`).join('')}</select><label class="row" style="gap:8px;margin:0"><span class="m" style="font-size:12px">Volumen</span><input id="wv" type="range" min="0" max="1" step="0.05" value="${wtV()}" style="flex:1;padding:0" aria-label="Volumen del silbato"></label></div></div>
-<div class="card row" style="width:100%"><div class="sp"><b>Repetir</b><div class="m">${tm.rep?'1 · al acabar, vuelve a empezar':'0 · se para al acabar las rondas'}</div></div><div class="seg" style="margin:0;width:110px"><button data-t="rep0" class="${tm.rep?'':'on'}">0</button><button data-t="rep1" class="${tm.rep?'on':''}">1</button></div></div>
-<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:center"><span class="m">Rápido:</span>${[[120,60],[180,60],[60,60],[30,30]].map(([w,s])=>`<button class="pill" style="padding:8px 12px;background:${tm.work===w&&tm.rest===s?'var(--cyan)':'var(--card2)'};color:${tm.work===w&&tm.rest===s?'#04121c':'var(--ink)'}" data-pre="${w},${s}">${mmss(w)} + ${mmss(s)}</button>`).join('')}</div>
-<div class="card" style="width:100%"><div class="row"><b class="sp">Sonidos</b><button class="btn ghost" style="min-height:34px;padding:4px 12px;font-size:13px" data-t="test">🔊 Probar sonido</button></div><div class="m" style="font-size:12px;margin-top:4px">Sube el volumen del móvil. La pantalla se mantiene encendida mientras corre el timer. Puedes cambiar de pantalla en la app: el timer sigue y lo ves abajo.</div><button class="li" data-mix="1" style="width:100%;margin-top:6px"><span class="sp" style="text-align:left"><b>Sonar con mi música</b><div class="m" style="font-size:12px">${MIX()?'Sí: tu música sigue sonando a la vez. En iPhone, con el botón de silencio activado el timer no suena.':'No: el timer suena aunque el iPhone esté en silencio, pero para la música.'}</div></span><span class="pill" style="background:${MIX()?'var(--green)':'var(--card2)'};color:${MIX()?'#04210f':'var(--mute)'}">${MIX()?'Sí':'No'}</span></button><label style="margin-top:8px">Aviso 10 segundos antes del final<div class="row" style="gap:6px"><select id="sw">${Object.entries(SW).map(([k,[n]])=>`<option value="${k}"${(st.sw||'tablillas')===k?' selected':''}>${n}</option>`).join('')}</select><button class="btn ghost" style="width:52px;padding:0" data-snd="w" aria-label="Escuchar aviso">▶</button></div></label><label>Comienzo de cada round<div class="row" style="gap:6px"><select id="ss">${Object.entries(SS).map(([k,[n]])=>`<option value="${k}"${(st.ss||'pitido')===k?' selected':''}>${n}</option>`).join('')}</select><button class="btn ghost" style="width:52px;padding:0" data-snd="s" aria-label="Escuchar comienzo">▶</button></div></label><label style="margin-bottom:0">Final de cada round<div class="row" style="gap:6px"><select id="se">${Object.entries(SE).map(([k,[n]])=>`<option value="${k}"${(st.se||'campana')===k?' selected':''}>${n}</option>`).join('')}</select><button class="btn ghost" style="width:52px;padding:0" data-snd="e" aria-label="Escuchar fin">▶</button></div></label><div class="m" style="margin-top:6px">Al terminar el último round, el sonido de final suena tres veces. En iPhone, quita el modo silencio para oírlos.</div></div>
-<button class="btn full" style="background:var(--green);color:#04210f;font-size:20px;min-height:60px" data-t="go">Empezar</button></div>`;
+function tEd(k,l,c){const v=tm[k],m=Math.floor(v/60),s=v%60,B=(a,t)=>`<button class="btn ghost tpm" data-t="${k}:${a}" aria-label="${t}">${a.endsWith('+')?'+':'−'}</button>`,D=(x,t)=>`<span class="tdg" aria-label="${x} ${t}">${String(x).padStart(2,'0')}</span>`;
+return `<div class="trow"><span class="tlb"><i style="background:${c}"></i>${l}</span>${B('m-','Menos minutos')}${D(m,'min')}${B('m+','Más minutos')}<span class="tdg" style="padding:0 1px">:</span>${B('s-','Menos segundos')}${D(s,'seg')}${B('s+','Más segundos')}</div>`}
+function tHTML(){if(tm.phase==='setup')return `<div class="row" style="margin:10px 0 8px;align-items:baseline"><h2 class="sp" style="margin:0">Timer Box</h2><span class="m">Total <b style="font:400 30px/1 'Bebas Neue';color:var(--ink);letter-spacing:.5px">${mmss(tTot())}</b></span></div><div class="timer tset">
+<div class="card tcfg"><div class="trow"><span class="tlb">Rondas</span><button class="btn ghost tpm" data-t="r-" aria-label="Menos rondas">−</button><input id="rin" type="number" inputmode="numeric" min="1" max="99" value="${tm.rounds}" aria-label="Número de rondas" class="tdg tin"><button class="btn ghost tpm" data-t="r+" aria-label="Más rondas">+</button></div>
+${tEd('work','Ronda','var(--green)')}${tEd('rest','Descanso','var(--red)')}
+<div class="trow"><span class="tlb" style="display:block">Repetir<small class="m">${tm.rep?'vuelve a empezar':'para al acabar'}</small></span><div class="seg" style="margin:0;width:104px"><button data-t="rep0" class="${tm.rep?'':'on'}">0</button><button data-t="rep1" class="${tm.rep?'on':''}">1</button></div></div>
+<div class="tpre" role="group" aria-label="Tiempos rápidos">${[[120,60],[180,60],[60,60],[30,30]].map(([w,s])=>`<button class="pill${tm.work===w&&tm.rest===s?' on':''}" data-pre="${w},${s}">${mmss(w)}+${mmss(s)}</button>`).join('')}</div></div>
+<button class="btn full" style="background:var(--green);color:#04210f;font-size:19px;min-height:52px;border-color:#13703d" data-t="go">▶ Empezar</button>
+<div class="card row" style="width:100%;gap:10px;padding:10px 12px">${whBtn(56)}<div class="sp" style="display:grid;gap:4px"><div class="row" style="gap:8px"><b class="sp">Silbato</b><span class="m" style="font-size:12px">Púlsalo cuando quieras</span></div><div class="row" style="gap:8px"><select id="wt" aria-label="Tono del silbato" style="min-height:38px;padding:6px 8px;flex:1">${Object.entries(WT).map(([k,[n]])=>`<option value="${k}"${wtK()===k?' selected':''}>${n}</option>`).join('')}</select><input id="wv" type="range" min="0" max="1" step="0.05" value="${wtV()}" style="width:84px;flex:none;padding:0;min-height:0;border:0" aria-label="Volumen del silbato"></div></div></div>
+<details class="tsnd" style="width:100%"${st.sndOpen?' open':''}><summary>🔊 Sonidos y avisos</summary><div class="m" style="font-size:12px;margin:6px 0">Sube el volumen del móvil. La pantalla no se apaga mientras corre el timer y puedes cambiar de pantalla: lo verás abajo. Al acabar el último round, el final suena tres veces.</div><button class="li" data-mix="1" style="width:100%"><span class="sp" style="text-align:left"><b>Sonar con mi música</b><div class="m" style="font-size:12px">${MIX()?'Sí: tu música sigue. En iPhone con el silencio activado el timer no suena.':'No: suena aunque el iPhone esté en silencio, pero para la música.'}</div></span><span class="pill" style="background:${MIX()?'var(--green)':'var(--card2)'};color:${MIX()?'#04210f':'var(--mute)'}">${MIX()?'Sí':'No'}</span></button>
+<div class="tsg"><span>Aviso 10 s antes</span><select id="sw" aria-label="Aviso 10 segundos antes del final">${Object.entries(SW).map(([k,[n]])=>`<option value="${k}"${(st.sw||'tablillas')===k?' selected':''}>${n}</option>`).join('')}</select><button class="btn ghost tpm" data-snd="w" aria-label="Escuchar aviso">▶</button>
+<span>Comienzo</span><select id="ss" aria-label="Comienzo de cada round">${Object.entries(SS).map(([k,[n]])=>`<option value="${k}"${(st.ss||'pitido')===k?' selected':''}>${n}</option>`).join('')}</select><button class="btn ghost tpm" data-snd="s" aria-label="Escuchar comienzo">▶</button>
+<span>Final</span><select id="se" aria-label="Final de cada round">${Object.entries(SE).map(([k,[n]])=>`<option value="${k}"${(st.se||'campana')===k?' selected':''}>${n}</option>`).join('')}</select><button class="btn ghost tpm" data-snd="e" aria-label="Escuchar fin">▶</button></div>
+<button class="btn ghost full" style="min-height:38px;margin-top:8px" data-t="test">Probar sonido</button></details></div>`;
 const cdn=tm.phase==='cuenta',ronda=tm.phase==='ronda',fin=tm.phase==='fin',col=cdn?'#ffffff':ronda?'#3ddc84':fin?'#33c9ff':'#ff3b3b',tot=ronda?tm.work:tm.rest||1,fr=cdn||fin?1:tm.left/tot,R=120,Lc=2*Math.PI*R;
 return `<div class="timer" style="padding-top:10px"><div class="pill" style="background:${col}22;color:${col};font-size:15px;padding:6px 16px">${cdn?'PREPARADOS':ronda?'RONDA '+tm.cur+' DE '+tm.rounds:fin?'¡TERMINADO!':'DESCANSO · sigue ronda '+(tm.cur%tm.rounds+1)}</div>
 <div class="ring" style="width:290px;height:290px"><svg viewBox="0 0 270 270"><circle cx="135" cy="135" r="${R}" stroke="#ffffff26" stroke-width="16" fill="none"/><circle cx="135" cy="135" r="${R}" stroke="${col}" stroke-width="16" fill="none" stroke-linecap="round" stroke-dasharray="${Lc}" stroke-dashoffset="${Lc*(1-fr)}"/></svg><div class="c"><div class="tt" style="color:${col};font-size:${cdn?130:92}px">${cdn?tm.cd:fin?'0:00':mmss(tm.left)}</div>${tm.run||cdn||fin?'':'<div class="ph" style="color:var(--goldt)">EN PAUSA</div>'}</div></div>
@@ -1324,6 +1367,7 @@ return `<div class="timer" style="padding-top:10px"><div class="pill" style="bac
 <div class="bar" style="width:100%;height:8px"><i style="width:${Math.min(100,tm.el/tTot()*100)}%;background:var(--cyan)"></i></div>
 <div class="row" style="gap:10px;width:100%">${fin?`<button class="btn full" data-t="stop">Volver</button>`:`<button class="btn" style="flex:1;min-height:56px;background:var(--gold);color:#1a1400" data-t="pause">${tm.run?'Pausar':'Reanudar'}</button><button class="btn red" style="flex:1;min-height:56px" data-t="stop">Detener</button>`}</div>
 ${fin?'':`<div class="row" style="gap:12px;justify-content:center;width:100%">${whBtn(96)}<div class="m" style="font-size:12px;max-width:150px">Silbato<br>${esc(WT[wtK()][0])} · volumen ${Math.round(wtV()*100)} %</div></div>`}<div class="m">${tm.rep?'Repetir: 1':'Repetir: 0'} · ${mmss(tm.work)} ronda · ${mmss(tm.rest)} descanso</div></div>`}
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('tsnd'))st.sndOpen=d.open},true);
 function bellOne(){try{const a=actx(),t0=a.currentTime;[[1,.5,2.6],[2.76,.28,1.6],[5.4,.16,.9],[8.93,.09,.5],[1.5,.12,1.2]].forEach(([m,v,d])=>tone('sine',760*m,v*1.2,t0,d))}catch(e){}}
 const SS={pitido:['Pitido largo',()=>{try{const t=actx().currentTime;tone('square',1500,.3,t,.8)}catch(e){}}],campana:['Campana (un toque)',()=>bellOne()],doble:['Doble pitido',()=>{try{const t=actx().currentTime;tone('square',1500,.3,t,.25);tone('square',1500,.3,t+.35,.45)}catch(e){}}]};
 function startBeep(){if(QT)return;(SS[st.ss]||SS.pitido)[1]()}
