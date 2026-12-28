@@ -1,20 +1,23 @@
 // Función «push» del club AKA: manda a los móviles los avisos pendientes (tabla avisos).
 // GET  ?pub=1           -> clave pública VAPID (la crea la primera vez y la guarda en push_cfg)
-// POST {"enviar":true}  -> envía los avisos que aún no se han enviado (la llama la base de datos)
+// POST {"enviar":true}  -> envía los avisos que aún no se han enviado. Solo la base de datos: exige la cabecera
+//                          x-aka-push con el secreto guardado en push_cfg.secreto (nadie de la app puede leerlo)
 // Usa la clave de servicio que Supabase pone sola en el entorno de la función: nunca sale de aquí.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Content-Type": "application/json" };
+const CORS = { "Access-Control-Allow-Origin": "https://presidentefkmcyl.github.io", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Content-Type": "application/json" };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: CORS });
+// Comparación en tiempo constante, para no dar pistas del secreto por el tiempo de respuesta
+const igual = (a: string, b: string) => { if (!a || !b || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 
 async function claves() {
-  const { data } = await db.from("push_cfg").select("pub,priv").eq("id", 1).maybeSingle();
+  const { data } = await db.from("push_cfg").select("pub,priv,secreto").eq("id", 1).maybeSingle();
   if (data) return data;
   const k = webpush.generateVAPIDKeys();
   await db.from("push_cfg").upsert({ id: 1, pub: k.publicKey, priv: k.privateKey }, { onConflict: "id", ignoreDuplicates: true });
-  const { data: d2 } = await db.from("push_cfg").select("pub,priv").eq("id", 1).single();
+  const { data: d2 } = await db.from("push_cfg").select("pub,priv,secreto").eq("id", 1).single();
   return d2!;
 }
 
@@ -23,6 +26,8 @@ Deno.serve(async (req) => {
   try {
     const k = await claves();
     if (req.method === "GET") return json({ pub: k.pub });
+    if (req.method !== "POST") return json({ error: "método no permitido" }, 405);
+    if (!igual(req.headers.get("x-aka-push") || "", (k as any).secreto || "")) return json({ error: "no autorizado" }, 401);
     webpush.setVapidDetails("mailto:avilakickboxing@gmail.com", k.pub, k.priv);
     // Se marcan como enviados antes de mandarlos: si llegan dos llamadas a la vez, nadie recibe el aviso dos veces
     const { data: av, error } = await db.rpc("avisos_tomar", { n: 300 });

@@ -186,7 +186,7 @@ language sql stable security definer set search_path = public as $$
 create or replace function public.nuevo_perfil() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into perfiles(id, email, nombre) values (new.id, lower(new.email), coalesce(new.raw_user_meta_data->>'nombre',''))
+  insert into perfiles(id, email, nombre) values (new.id, lower(new.email), left(coalesce(new.raw_user_meta_data->>'nombre',''), 120))
   on conflict (id) do nothing;
   return new;
 end $$;
@@ -354,12 +354,12 @@ drop policy if exists doc_ver on storage.objects;
 drop policy if exists doc_subir on storage.objects;
 
 -- Fotos: carpeta = id del usuario. La política foto_ver está al final, en «Auditoría de seguridad» (C-3)
-create policy foto_subir on storage.objects for insert with check (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy foto_subir on storage.objects for insert with check (bucket_id = 'fotos' and mi_rol() is not null and (storage.foldername(name))[1] = auth.uid()::text);
 create policy foto_adm on storage.objects for all using (bucket_id = 'fotos' and mi_rol() = 'adm') with check (bucket_id = 'fotos' and mi_rol() = 'adm');
 
 -- Documentos firmados: solo el dueño y el admin
 create policy doc_ver on storage.objects for select using (bucket_id = 'documentos' and ((storage.foldername(name))[1] = auth.uid()::text or mi_rol() = 'adm'));
-create policy doc_subir on storage.objects for insert with check (bucket_id = 'documentos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy doc_subir on storage.objects for insert with check (bucket_id = 'documentos' and mi_rol() is not null and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------- Datos iniciales ----------------------------------------------
 insert into modalidades(nombre, precio, color) values

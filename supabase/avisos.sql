@@ -20,6 +20,7 @@ revoke truncate, trigger, references on push_subs from authenticated;
 
 -- Claves VAPID del club: las crea la función «push» la primera vez. Nadie de la app puede leerlas.
 create table if not exists push_cfg (id int primary key default 1 check (id = 1), pub text not null, priv text not null);
+alter table push_cfg add column if not exists secreto text not null default encode(extensions.gen_random_bytes(32), 'hex');  -- solo lo conocen la base de datos y la función «push»
 alter table push_cfg enable row level security;
 revoke all on push_cfg from anon, authenticated;
 
@@ -49,10 +50,13 @@ revoke truncate, trigger, references on avisos from authenticated;
 -- Al crear avisos, la base de datos llama a la función «push» para mandarlos a los móviles
 create or replace function public.avisos_push() returns trigger
 language plpgsql security definer set search_path = public, extensions as $$
+declare s text;
 begin
+  select secreto into s from push_cfg where id = 1;
+  if s is null then return null; end if;          -- aún no hay claves: nadie ha activado notificaciones
   perform net.http_post(url := 'https://rxsreuvovnxpoeckoacn.supabase.co/functions/v1/push',
                         body := '{"enviar":true}'::jsonb,
-                        headers := '{"Content-Type":"application/json"}'::jsonb,
+                        headers := jsonb_build_object('Content-Type', 'application/json', 'x-aka-push', s),
                         timeout_milliseconds := 20000);
   return null;
 exception when others then return null;   -- si falla el envío, el aviso sigue en la campana

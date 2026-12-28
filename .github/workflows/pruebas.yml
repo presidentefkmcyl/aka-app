@@ -26,3 +26,7 @@ jobs:
         run: node tests/seguridad.test.js
       - name: App con datos reales (deportista, entrenador y administrador)
         run: node tests/app_real.e2e.js
+      - name: Textos maliciosos del servidor en todas las pantallas
+        run: node tests/datos_maliciosos.e2e.js
+      - name: Protección contra robots
+        run: node tests/captcha.e2e.js
