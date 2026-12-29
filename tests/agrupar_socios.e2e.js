@@ -53,7 +53,7 @@ const grupos=pg=>pg.evaluate(()=>[...document.querySelectorAll('#view details[da
 (async()=>{await new Promise(r=>srv.listen(0,r));const base='http://localhost:'+srv.address().port;const b=await chromium.launch();
 try{
  const {ctx,pg,errs}=await abrir(b,base,'adm');
- await clk(pg,'#view [data-aseg="socios"]');await pg.waitForTimeout(400);
+ await clk(pg,'#tabs [data-aseg="socios"]');await pg.waitForTimeout(400);
  let G=await grupos(pg);
  ok(G.length===3,'Con «Todas las clases» hay una sección por clase ('+G.map(g=>g.t).join(' | ')+')');
  ok(G.every(g=>!g.open),'Las secciones salen cerradas');
