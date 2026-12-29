@@ -103,12 +103,12 @@ try{
 
  // ---------- Administrador ----------
  ({ctx,pg,log,errs}=await abrir(b,base,'adm'));
- await clk(pg,'#view [data-aseg="stats"]');await pg.waitForTimeout(400);t=await txt(pg);
+ await clk(pg,'#tabs [data-aseg="stats"]');await pg.waitForTimeout(400);t=await txt(pg);
  ok(!/\b610\b/.test(t)&&!t.includes('82 %'),'Estadística sin ingresos ni asistencia inventados');
- await clk(pg,'#view [data-aseg="pagos"]');await pg.waitForTimeout(300);t=await txt(pg);
- ok(/Cuotas de enero 2027/.test(t),'Pagos muestra el mes en curso');
+ await clk(pg,'#tabs [data-aseg="pagos"]');await pg.waitForTimeout(300);t=await txt(pg);
+ ok(await pg.evaluate(()=>document.querySelector('#cobk')?.selectedOptions[0].text)==='Enero 2027','Pagos muestra el mes en curso');
  ok(await pg.evaluate(()=>[...document.querySelectorAll('#view *')].every(e=>e.getBoundingClientRect().right<=innerWidth+1)),'Nada se sale de la pantalla');
- await clk(pg,'#view [data-aseg="coach"]');await pg.waitForTimeout(400);t=await txt(pg);
+ await clk(pg,'#tabs [data-aseg="coach"]');await pg.waitForTimeout(400);t=await txt(pg);
  ok(/Administradores/i.test(t)&&/Dar rol de administrador/i.test(t)&&await pg.evaluate(()=>!!document.querySelector('#nad')),'Entrenadores: sección para dar el rol de administrador');
  await pg.selectOption('#nad','new');await pg.fill('#nad-em','nuevo@correo.es');await clk(pg,'[data-newadm]');await pg.waitForTimeout(800);
  ok(log.some(l=>/\/rpc\/crear_invitacion .*"para_rol":"adm"/.test(l)),'Invitar a un administrador nuevo crea una invitación de administrador');

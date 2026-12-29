@@ -31,6 +31,7 @@ async function abrir(b,base,s,quitarFalla){const ctx=await b.newContext({viewpor
   if(t==='socios')return J(m==='GET'?socios:one?{id:99}:[{id:1}]);if(t==='socio_modalidad')return J(m==='GET'?socios.map(x=>({socio_id:x.id,modalidad_id:1,principal:true})):[]);
   return J(one?null:[])});
  const pg=await ctx.newPage(),errs=[];await pg.clock.install({time:NOW});pg.on('pageerror',e=>errs.push(e.message));await pg.goto(base+'/index.html?sb=1',{waitUntil:'domcontentloaded'});
+ await pg.locator('#view [data-aseg="alta"]').first().waitFor({timeout:15000});await pg.evaluate(()=>document.querySelector('#view [data-aseg="alta"]').click());
  await pg.locator('[data-sbok]').first().waitFor({timeout:15000});
  const clk=async q=>{const h=await pg.evaluate(q=>{const e=document.querySelector(q);if(e)e.click();return !!e},q);await pg.waitForTimeout(400);return h};
  return {ctx,pg,log,errs,clk,ver:q=>pg.evaluate(q=>(document.querySelector(q)||{innerText:''}).innerText,q),parche:()=>(log.find(x=>x.m==='PATCH'&&x.t==='socios')||{})}}

@@ -53,7 +53,7 @@ const filas=pg=>pg.evaluate(()=>Object.fromEntries([...document.querySelectorAll
 (async()=>{await new Promise(r=>srv.listen(0,r));const base='http://localhost:'+srv.address().port;const b=await chromium.launch();
 try{
  const {ctx,pg,errs}=await abrir(b,base,'adm');
- await clk(pg,'#view [data-aseg="socios"]');await pg.waitForTimeout(400);
+ await clk(pg,'#tabs [data-aseg="socios"]');await pg.waitForTimeout(400);
  await pg.evaluate(()=>document.querySelectorAll('#view details[data-ag]').forEach(d=>d.open=true));
  let F=await filas(pg);const on=n=>/App activa/.test(F[n]||'');
  ok(on('Ana Pérez')&&on('Bruno Gil'),'Quien tiene cuenta sale con «App activa»');
