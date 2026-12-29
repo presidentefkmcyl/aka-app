@@ -34,3 +34,5 @@ jobs:
         run: node tests/volver_inicio.e2e.js
       - name: Panel del administrador (móvil y ordenador)
         run: node tests/panel_admin.e2e.js
+      - name: Deportistas y familias (móvil y ordenador)
+        run: node tests/panel_deportista.e2e.js

@@ -53,31 +53,31 @@ const clk=(pg,sel)=>pg.evaluate(s=>{const e=document.querySelector(s);if(e)e.cli
 try{
  // ---------- Deportista ----------
  let {ctx,pg,log,errs}=await abrir(b,base,'dep');
- ok(await pg.evaluate(()=>document.querySelector('#tabs .mid')?.dataset.go==='reservar'),'Deportista: «Reservar» es el botón central');
- await clk(pg,'#view [data-go="ficha"]');await pg.waitForTimeout(400);let t=await txt(pg);
+ ok(await pg.evaluate(()=>!document.querySelector('#tabs .mid')&&getComputedStyle(document.querySelector('#tabs [data-go="timer"]')).display==='none'),'Deportista: menú sin Timer Box, que está en Mi cuenta');
+ await clk(pg,'#tabs [data-go="perfil"]');await clk(pg,'#view [data-go="ficha"]');await pg.waitForTimeout(400);let t=await txt(pg);
  ok(t.includes('12345678Z')&&!t.includes('00812345D')&&!t.includes('carlos@correo.es'),'Ficha de socio con sus datos reales (sin datos de ejemplo)');
  // firmar
  await pg.check('#ds-ok');const bx=await pg.locator('#sig').boundingBox();await pg.mouse.move(bx.x+20,bx.y+30);await pg.mouse.down();await pg.mouse.move(bx.x+120,bx.y+70,{steps:8});await pg.mouse.move(bx.x+200,bx.y+40,{steps:8});await pg.mouse.up();
  await clk(pg,'[data-dsign="ficha"]');await pg.waitForTimeout(1200);
  ok(log.some(l=>/^POST \/storage\/v1\/object\/documentos\/11111111/.test(l))&&log.some(l=>/^POST \/rest\/v1\/firmas .*"doc":"ficha"/.test(l)),'La firma se guarda en el club (PDF + registro)');
  t=await txt(pg);ok(t.includes('Guardado en el club')&&!/simulado/.test(t),'La firma sale como guardada, no «simulado»');
- await clk(pg,'#tabs [data-go="inicio"]');await clk(pg,'#view [data-go="licencia"]');await pg.waitForTimeout(300);t=await txt(pg);
+ await clk(pg,'#tabs [data-go="perfil"]');await clk(pg,'#view [data-go="licencia"]');await pg.waitForTimeout(300);t=await txt(pg);
  ok(!t.includes('KB-05-2026')&&!t.includes('Temporada 2025'),'Licencia sin número ni historial inventados');
- await clk(pg,'#tabs [data-go="perfil"]');await pg.waitForTimeout(300);t=await txt(pg);
+ await clk(pg,'#tabs [data-go="perfil"]');await clk(pg,'#view [data-go="ficha"]');await pg.waitForTimeout(300);t=await txt(pg);
  ok(!t.includes('vence 31/12')&&!t.includes('Email y móvil')&&/documentos firmados/i.test(t),'Perfil con documentos reales');
  // avisos (antes «Social», con chats de ejemplo)
  await clk(pg,'#tabs [data-go="social"]');await pg.waitForTimeout(400);t=await txt(pg);
  ok(/Cambio de horario/.test(t)&&!/guantes|Javier|Social|puente/i.test(t)&&!await pg.evaluate(()=>!!document.querySelector('#avf,#cf,[data-chat]')),'Avisos: el deportista lee los avisos reales, sin chats ni mensajes de ejemplo');
  ok(log.some(l=>/^PATCH \/rest\/v1\/avisos .*"leido":true/.test(l)),'Al abrir Avisos quedan como leídos');
  // reservas
- await clk(pg,'#tabs [data-go="reservar"]');await clk(pg,'[data-cal="2027-01-13"]');await pg.waitForTimeout(300);t=await txt(pg);
+ await clk(pg,'#tabs [data-go="reservar"]');await clk(pg,'#view [data-rmes]');await clk(pg,'[data-cal="2027-1-13"]');await pg.waitForTimeout(300);t=await txt(pg);
  ok(t.includes('✓ Apuntado')&&t.includes('ya no se puede cancelar'),'A menos de 2 horas no se puede cancelar');
  ok(await pg.locator('[data-wait]').count()===1,'Clase completa: aparece «Lista de espera»');
  await clk(pg,'[data-wait]');await pg.waitForTimeout(600);
  ok(log.some(l=>/^POST \/rest\/v1\/lista_espera/.test(l)),'Apuntarse a la lista de espera llega al servidor');
  ok(await pg.evaluate(()=>[...document.querySelectorAll('[data-cal]')].every(b=>b.getAttribute('aria-label'))),'Cada día del calendario tiene nombre para el lector de pantalla');
  // vista
- await clk(pg,'#tabs [data-go="perfil"]');await clk(pg,'[data-vista="tg"]');await clk(pg,'[data-vista="hc"]');
+ await clk(pg,'#tabs [data-go="perfil"]');await clk(pg,'#view [data-sub="vista"]');await clk(pg,'[data-vista="tg"]');await clk(pg,'[data-vista="hc"]');
  ok(await pg.evaluate(()=>document.documentElement.classList.contains('tg')&&document.documentElement.classList.contains('hc')&&localStorage.getItem('aka_tg')==='1'),'Letra grande y alto contraste se activan y se recuerdan');
  ok(await pg.evaluate(()=>document.getElementById('toast').getAttribute('aria-live')==='polite'),'Los avisos emergentes se leen en voz alta');
  await pg.screenshot({path:path.join(require('os').tmpdir(),'aka_dep.png')});
