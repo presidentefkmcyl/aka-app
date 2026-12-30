@@ -36,3 +36,5 @@ jobs:
         run: node tests/panel_admin.e2e.js
       - name: Deportistas y familias (móvil y ordenador)
         run: node tests/panel_deportista.e2e.js
+      - name: Entrenadores (móvil y ordenador)
+        run: node tests/panel_entrenador.e2e.js

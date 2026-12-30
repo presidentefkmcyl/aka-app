@@ -50,7 +50,7 @@ await Promise.all(['dep','tut','ent','adm'].map(async rol=>{const D=datos(rol),e
  const mira=async()=>(await pg.evaluate(()=>[...Object.keys(window.__pwn||{}),...[...document.querySelectorAll('img[data-pwn]')].map(i=>i.dataset.pwn)])).forEach(x=>pwn.add(x));
  // Recorrido en anchura: cada tipo de botón (atributo data-*) se pulsa una vez desde cada pantalla principal
  const base0=rol==='adm'?['home','socios','alta','mas','como','grados','mod','pagos','coach','hor','ev','stats','shop','log'].map(x=>['inicio',x]):[];
- const pant=[...['inicio','reservar','social','perfil','timer'].map(x=>[x,null]),...base0];const hechos=new Set();
+ const pant=[...['inicio','reservar',...(rol==='ent'?['alumnos']:[]),'social','perfil','timer'].map(x=>[x,null]),...base0];const hechos=new Set();
  const ir=([t,s])=>pg.evaluate(([t,s])=>{const S=document.getElementById('sheet');S&&S.classList.remove('on');const c=q=>{const e=document.querySelector(q);if(e)e.click()};c('#tabs [data-go="'+t+'"]');c('#tabs [data-go="'+t+'"]');if(s)c('[data-aseg="'+s+'"]')},[t,s]);
  for(const pn of pant){await ir(pn);await pg.waitForTimeout(120);await mira();
   const L=await pg.evaluate(()=>[...document.querySelectorAll('#view button,#view a[data-go],#view [data-go],#view summary')].flatMap(e=>[...e.attributes].filter(a=>/^data-/.test(a.name)).map(a=>[a.name,a.value])));

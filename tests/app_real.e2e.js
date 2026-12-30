@@ -86,10 +86,9 @@ try{
  // ---------- Entrenador ----------
  ({ctx,pg,log,errs}=await abrir(b,base,'ent'));
  ok(await pg.evaluate(()=>document.querySelector('#tabs .mid')?.dataset.go==='timer'),'Entrenador: el Timer sigue en el centro');
- await clk(pg,'#tabs [data-go="reservar"]');await pg.waitForTimeout(300);
  // Pasar lista: descargar la lista de asistencia en PDF y Excel
- await pg.evaluate(()=>{const b=[...document.querySelectorAll('#view [data-list]')].find(x=>x.closest('.cls').innerText.includes('11:30'));b&&b.click()});await pg.waitForTimeout(400);t=await txt(pg);
- ok(/Pasar lista/.test(t)&&/1 apuntados/.test(t)&&await pg.evaluate(()=>!!document.querySelector('[data-exp^="lista|"][data-exp$="|pdf"]')&&!!document.querySelector('[data-exp^="lista|"][data-exp$="|xlsx"]')),'Pasar lista: botones para descargar en PDF y Excel');
+ await pg.evaluate(()=>{const b=[...document.querySelectorAll('#view .todo [data-apd]')].find(x=>x.closest('.todo').innerText.includes('11:30'));b&&b.click()});await pg.waitForTimeout(400);t=await txt(pg);
+ ok(/Pasar lista/i.test(t)&&/0 de 1 han venido/.test(t)&&await pg.evaluate(()=>!!document.querySelector('[data-exp^="lista|"][data-exp$="|pdf"]')&&!!document.querySelector('[data-exp^="lista|"][data-exp$="|xlsx"]')),'Pasar lista: botones para descargar en PDF y Excel');
  await clk(pg,'#view .rg [data-pi],#view [data-pi]');await pg.waitForTimeout(300);await clk(pg,'#view [data-pres]');await pg.waitForTimeout(600);
  let dl=pg.waitForEvent('download');await clk(pg,'[data-exp^="lista|"][data-exp$="|pdf"]');let f=await dl;let buf=fs.readFileSync(await f.path());
  ok(/^Asistencia_Kickboxing_manana_2027-01-13_11h30\.pdf$/.test(f.suggestedFilename())&&buf.slice(0,5).toString()==='%PDF-'&&/LISTA DE ASISTENCIA/.test(buf.toString('latin1'))&&/Prueba Real/.test(buf.toString('latin1')),'Lista de asistencia en PDF ('+f.suggestedFilename()+')');
