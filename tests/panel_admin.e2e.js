@@ -59,7 +59,7 @@ const shot=async(pg,n)=>{if(!process.env.SHOT)return;await pg.evaluate(()=>{cons
 (async()=>{await new Promise(r=>srv.listen(0,r));const base='http://localhost:'+srv.address().port;const b=await chromium.launch();
 const movil=async()=>{
  const {ctx,pg,log,errs}=await abrir(b,base,'adm');const ir=async s=>{await clk(pg,s);await pg.waitForTimeout(300)};let t=await txt(pg);
- ok((await menu(pg)).join()==='Inicio,Socios,Cobros,Avisos,Más','Móvil: menú de 5 botones ('+(await menu(pg)).join()+')');
+ ok((await menu(pg)).join()==='Inicio,Socios,Cobros,Timer,Avisos,Más','Móvil: menú de 6 botones ('+(await menu(pg)).join()+')');
  ok(/Panel del club/i.test(t)&&/Alta por aprobar/.test(t)&&/Cuotas de enero sin pagar/.test(t)&&/135 € pendientes · 4 socios deben meses anteriores/.test(t),'Inicio: altas y cuotas pendientes');
  ok(t.indexOf('11:30')<t.indexOf('20:30')&&/1 de 20 apuntados/.test(t),'Inicio: clases de hoy por orden de hora');await shot(pg,'m_inicio');
  await ir('#view [data-hoy="2-1"]');t=await txt(pg);ok(/Pasar lista/i.test(t)&&/11:30/.test(t),'«Pasar lista» abre la clase de hoy');
@@ -71,7 +71,7 @@ const movil=async()=>{
  await ir('#view [data-pf="ok"]');t=await txt(pg);ok(/Ana Pérez/.test(t)&&/cobró/.test(t)&&await pg.locator('[data-unpay]').count()===1,'Pagadas: quién cobró y «Deshacer»');
  await pg.fill('#cq','zzz');await pg.waitForTimeout(600);ok(/Nadie con esa búsqueda/.test(await txt(pg)),'Buscador de cobros');
  await ir('#tabs [data-aseg="mas"]');await shot(pg,'m_mas');ok(await activo(pg)==='Más'&&await cabe(pg),'Más: marcado en el menú');
- const L=await pg.evaluate(()=>[...document.querySelectorAll('#view .li')].map(b=>[b.dataset.aseg?'aseg':'go',b.dataset.aseg||b.dataset.go]));ok(L.length===11,'Más: 11 apartados');
+ const L=await pg.evaluate(()=>[...document.querySelectorAll('#view .li')].map(b=>[b.dataset.aseg?'aseg':'go',b.dataset.aseg||b.dataset.go]));ok(L.length===10,'Más: 10 apartados');
  for(const [k,v] of L){await ir('#tabs [data-aseg="mas"]');await ir(`#view [data-${k}="${v}"]`);const x=await txt(pg);ok(x.length>40&&await activo(pg)==='Más'&&await cabe(pg),'Más › '+v)}
  await ir('#tabs [data-aseg="home"]');await pg.selectOption('#asr','dep');await pg.waitForTimeout(300);ok((await menu(pg)).includes('Reservar'),'Ver como deportista: cambia el menú');
  await ir('#view [data-as="adm"]');ok((await menu(pg)).includes('Cobros'),'Y se puede volver a administrador');

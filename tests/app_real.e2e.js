@@ -53,7 +53,7 @@ const clk=(pg,sel)=>pg.evaluate(s=>{const e=document.querySelector(s);if(e)e.cli
 try{
  // ---------- Deportista ----------
  let {ctx,pg,log,errs}=await abrir(b,base,'dep');
- ok(await pg.evaluate(()=>!document.querySelector('#tabs .mid')&&getComputedStyle(document.querySelector('#tabs [data-go="timer"]')).display==='none'),'Deportista: menú sin Timer Box, que está en Mi cuenta');
+ ok(await pg.evaluate(()=>!!document.querySelector('#tabs .mid[data-go="timer"]').offsetParent),'Deportista: el Timer Box está en el menú');
  await clk(pg,'#tabs [data-go="perfil"]');await clk(pg,'#view [data-go="ficha"]');await pg.waitForTimeout(400);let t=await txt(pg);
  ok(t.includes('12345678Z')&&!t.includes('00812345D')&&!t.includes('carlos@correo.es'),'Ficha de socio con sus datos reales (sin datos de ejemplo)');
  // firmar
