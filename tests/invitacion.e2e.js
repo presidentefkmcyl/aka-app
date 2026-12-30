@@ -30,7 +30,7 @@ const hoja=pg=>pg.evaluate(()=>document.getElementById('sheetBox').innerText);
 (async()=>{await new Promise(r=>srv.listen(0,r));const base='http://localhost:'+srv.address().port+'/index.html?sb=1',b=await chromium.launch();
 try{
  for(const ancho of [390,1280]){
-  const o=await abrir(b,base,{sesion:true,rol:'adm',ancho}),{pg}=o;await pg.evaluate(()=>document.querySelector('[data-aseg="socios"]')?.click());await pg.waitForTimeout(300);
+  const o=await abrir(b,base,{sesion:true,rol:'adm',ancho}),{pg}=o;await pg.locator('#tabs [data-aseg="socios"]').click();await pg.locator('#view .btn[data-aseg="alta"]').click();await pg.waitForTimeout(300);
   await pg.locator('[data-sbinv="dep"]').click();await pg.waitForSelector('[data-wainv]');const u=await wa(pg),t=u.searchParams.get('text');
   ok(u.host==='wa.me'&&u.pathname==='/'&&t.includes('https://presidentefkmcyl.github.io/aka-app/?inv='+COD),`Invitar deportista (${ancho}px): WhatsApp con el enlace y elección de contacto`);
   ok(await pg.evaluate(()=>[...document.querySelectorAll('#sheetBox *')].every(e=>{const r=e.getBoundingClientRect();return r.right<=innerWidth+1&&r.bottom<=innerHeight+1})),'La ventana cabe entera en la pantalla');

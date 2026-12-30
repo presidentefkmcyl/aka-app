@@ -49,9 +49,9 @@ await Promise.all(['dep','tut','ent','adm'].map(async rol=>{const D=datos(rol),e
  const pwn=new Set();let clics=0;
  const mira=async()=>(await pg.evaluate(()=>[...Object.keys(window.__pwn||{}),...[...document.querySelectorAll('img[data-pwn]')].map(i=>i.dataset.pwn)])).forEach(x=>pwn.add(x));
  // Recorrido en anchura: cada tipo de botón (atributo data-*) se pulsa una vez desde cada pantalla principal
- const base0=rol==='adm'?['socios','mod','pagos','aviso','avisos','coach','hor','ev','stats','shop','log'].map(x=>['inicio',x]):[];
- const pant=[...['inicio','reservar','social','perfil','timer'].map(x=>[x,null]),...base0];const hechos=new Set();
- const ir=([t,s])=>pg.evaluate(([t,s])=>{const S=document.getElementById('sheet');S&&S.classList.remove('on');const c=q=>{const e=document.querySelector(q);if(e)e.click()};c('#tabs [data-go="'+t+'"]');c('#tabs [data-go="'+t+'"]');if(s)c('#view [data-aseg="'+s+'"]')},[t,s]);
+ const base0=rol==='adm'?['home','socios','alta','mas','como','grados','mod','pagos','coach','hor','ev','stats','shop','log'].map(x=>['inicio',x]):[];
+ const pant=[...['inicio','reservar',...(rol==='ent'?['alumnos']:[]),'social','perfil','timer'].map(x=>[x,null]),...base0];const hechos=new Set();
+ const ir=([t,s])=>pg.evaluate(([t,s])=>{const S=document.getElementById('sheet');S&&S.classList.remove('on');const c=q=>{const e=document.querySelector(q);if(e)e.click()};c('#tabs [data-go="'+t+'"]');c('#tabs [data-go="'+t+'"]');if(s)c('[data-aseg="'+s+'"]')},[t,s]);
  for(const pn of pant){await ir(pn);await pg.waitForTimeout(120);await mira();
   const L=await pg.evaluate(()=>[...document.querySelectorAll('#view button,#view a[data-go],#view [data-go],#view summary')].flatMap(e=>[...e.attributes].filter(a=>/^data-/.test(a.name)).map(a=>[a.name,a.value])));
   for(const [k,v] of L){const id=pn.join()+k+(/^data-(go|aseg|sub|pi|cal)$/.test(k)?v:'');if(hechos.has(id)||/logout|salir|pwn/.test(k+v))continue;hechos.add(id);
@@ -61,6 +61,6 @@ await Promise.all(['dep','tut','ent','adm'].map(async rol=>{const D=datos(rol),e
  ok(clics>10,rol+': pantallas recorridas ('+clics+' botones)');
  ok(!pwn.size,rol+': ningún texto del servidor se convierte en código'+(pwn.size?': '+[...pwn].join(', '):''));
  ok(!errs.length,rol+': sin errores de JavaScript'+(errs.length?': '+[...new Set(errs)].slice(0,6).join(' | '):''));
- if(rol==='adm'){await ir(['inicio','socios']);await pg.waitForTimeout(400);ok(await pg.evaluate(()=>/raro@correo\.es/.test(document.body.innerText)),'adm: una solicitud mal formada no rompe la lista de altas')}
+ if(rol==='adm'){await ir(['inicio','alta']);await pg.waitForTimeout(400);ok(await pg.evaluate(()=>/raro@correo\.es/.test(document.body.innerText)),'adm: una solicitud mal formada no rompe la lista de altas')}
  await ctx.close()}));
 await b.close();srv.close();console.log(fail?`\n${fail} prueba(s) fallan`:'\nTodo correcto');process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(1)});

@@ -16,9 +16,9 @@ const res=await p.evaluate(PAY=>{const T=window.__t,st=T.st;
  T.MEM[2].n='Laura '+PAY;T.CO[0].n='Javier '+PAY;T.CO[0].a=PAY;T.PR[0].n='Guantes '+PAY;T.EV[0].n='Examen '+PAY;
  T.MEM[2].byCoach={c:PAY,w:PAY,t:'hoy'};
  const views=[];st.auth=null;
- for(const [role,tabs] of [['adm',['inicio','reservar','social','perfil']],['ent',['inicio','reservar','social','perfil']],['dep',['inicio','reservar','social','perfil','licencia','cuotas','equipate','ficha']]]){st.role=role;st.adm=role==='adm';st.co=0;
+ for(const [role,tabs] of [['adm',['inicio','reservar','social','perfil']],['ent',['inicio','reservar','alumnos','social','perfil','eventos','soporte','timer']],['dep',['inicio','reservar','social','perfil','licencia','cuotas','equipate','ficha','eventos','soporte','timer']]]){st.role=role;st.adm=role==='adm';st.co=0;
   for(const t of tabs){st.tab=t;st.sub=null;try{T.render();views.push(role+':'+t)}catch(e){views.push('ERR '+role+':'+t+' '+e.message)}
-   if(role==='adm'&&t==='inicio')for(const seg of ['socios','mod','pagos','stats','coach','hor','ev','shop','log']){st.aseg=seg;try{T.render();views.push('adm:'+seg)}catch(e){views.push('ERR adm:'+seg+' '+e.message)}}}}
+   if(role==='adm'&&t==='inicio')for(const seg of ['home','mas','alta','como','grados','socios','mod','pagos','stats','coach','hor','ev','shop','log']){st.aseg=seg;try{T.render();views.push('adm:'+seg)}catch(e){views.push('ERR adm:'+seg+' '+e.message)}}}}
  return {views};},PAY);
 await p.waitForTimeout(500);
 const x=await p.evaluate(()=>window.__xss||0);

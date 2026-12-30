@@ -30,5 +30,13 @@ jobs:
         run: node tests/datos_maliciosos.e2e.js
       - name: Protección contra robots
         run: node tests/captcha.e2e.js
+      - name: Volver al inicio y correo confirmado en el alta
+        run: node tests/volver_inicio.e2e.js
+      - name: Panel del administrador (móvil y ordenador)
+        run: node tests/panel_admin.e2e.js
+      - name: Deportistas y familias (móvil y ordenador)
+        run: node tests/panel_deportista.e2e.js
+      - name: Entrenadores (móvil y ordenador)
+        run: node tests/panel_entrenador.e2e.js
       - name: Invitación por WhatsApp
         run: node tests/invitacion.e2e.js
