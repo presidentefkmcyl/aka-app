@@ -38,3 +38,5 @@ jobs:
         run: node tests/panel_deportista.e2e.js
       - name: Entrenadores (móvil y ordenador)
         run: node tests/panel_entrenador.e2e.js
+      - name: Invitación por WhatsApp
+        run: node tests/invitacion.e2e.js
