@@ -61,7 +61,7 @@ const shot=async(pg,n)=>{if(!process.env.SHOT)return;await pg.evaluate(()=>{docu
 const irA=pg=>async s=>{const x=await clk(pg,s);await pg.waitForTimeout(300);return x};
 (async()=>{await new Promise(r=>srv.listen(0,r));const base='http://localhost:'+srv.address().port;const b=await chromium.launch();
 const dep=async()=>{const {ctx,pg,log,errs}=await abrir(b,base,'dep');const ir=irA(pg);let t=await txt(pg);
- ok((await menu(pg)).join()==='Inicio,Reservar,Avisos,Mi cuenta','Menú de 4 botones ('+(await menu(pg)).join()+')');
+ ok((await menu(pg)).join()==='Inicio,Reservar,Timer Box,Avisos,Mi cuenta','Menú de 5 botones ('+(await menu(pg)).join()+')');
  ok(await pg.evaluate(()=>[...document.querySelectorAll('#tabs [data-go="social"]')].some(b=>b.dataset.n==='1')),'El menú avisa de los avisos sin leer');
  ok(/Hola, Ana/i.test(t)&&/Próxima clase/.test(t)&&/Hoy de 11:30 a 12:30/.test(t)&&/ya no se puede cancelar/.test(t)&&!/Cancelar reserva/.test(t),'Inicio: próxima clase; a menos de 2 horas no se cancela');
  ok(/9 de 20 plazas/.test(t)&&/Mañana · 6 de 20/.test(t)&&/Viernes · completa/.test(t)&&/Lista de espera/.test(t)&&!/Selfdefense/.test(t),'Inicio: su semana con plazas y lista de espera');
@@ -76,7 +76,7 @@ const dep=async()=>{const {ctx,pg,log,errs}=await abrir(b,base,'dep');const ir=i
  await ir('#view [data-rmes]');await ir('[data-cal="2027-1-20"]');t=await txt(pg);await shot(pg,'m_mes');ok(/Miércoles, 20 de enero/i.test(t)&&/Abre dom\. 17/.test(t),'Ver el mes: la semana que viene aún no se puede reservar');
  await ir('#tabs [data-go="reservar"]');ok(await pg.locator('.wk').count()===1,'Al volver a Reservar sale la semana');
  await ir('#view [data-go="eventos"]');ok(/Eventos del club/i.test(await txt(pg))&&await pg.locator('.back').count()===1,'Eventos con su botón Volver');
- await ir('#tabs [data-go="perfil"]');await shot(pg,'m_cuenta');const L=await pg.evaluate(()=>[...document.querySelectorAll('#view .todo')].map(e=>e.dataset.go?['go',e.dataset.go]:['sub',e.dataset.sub]));ok(L.length===10,'Mi cuenta: 10 apartados ('+L.length+')');
+ await ir('#tabs [data-go="perfil"]');await shot(pg,'m_cuenta');const L=await pg.evaluate(()=>[...document.querySelectorAll('#view .todo')].map(e=>e.dataset.go?['go',e.dataset.go]:['sub',e.dataset.sub]));ok(L.length===9,'Mi cuenta: 9 apartados ('+L.length+')');
  for(const [k,v] of L){await ir('#tabs [data-go="perfil"]');await ir(`#view [data-${k}="${v}"]`);t=await txt(pg);ok(t.length>40&&await activo(pg)==='Mi cuenta'&&await pg.locator('#view .back').count()===1&&await cabe(pg),'Mi cuenta › '+v);await shot(pg,'m_c_'+v)}
  await ir('#tabs [data-go="perfil"]');await ir('#view [data-sub="clases"]');await ir('#view [data-disc]');ok(/Horario/i.test(await txt(pg)),'Mis clases abre el horario de la clase');
  ok(!errs.length,'Deportista: sin errores'+errs.join(' | '));await ctx.close()};
@@ -87,7 +87,7 @@ const fam=async()=>{const {ctx,pg,errs}=await abrir(b,base,'tut');const ir=irA(p
 const deuda=async()=>{const {ctx,pg,log,errs}=await abrir(b,base,'dep',{sin:1});await pg.waitForTimeout(500);await shot(pg,'m_deuda');const t=await txt(pg);
  ok(t.search(/Mi cuota/i)<t.search(/Próxima clase/)&&/Hasta que pagues/.test(t),'Con la cuota sin pagar, sale lo primero');const hay=await clk(pg,'#view [data-book="2027-1-14|3-0"]');await pg.waitForTimeout(300);ok(hay&&!log.some(l=>/^POST \/rest\/v1\/reservas/.test(l)),'Y no puede reservar');ok(!errs.length,'Deuda: sin errores');await ctx.close()};
 const dom=async()=>{const {ctx,pg,errs}=await abrir(b,base,'dep',{now:new Date('2027-01-17T10:00:00+01:00')});let t=await txt(pg);ok(/Semana que viene/i.test(t)&&/Mañana/.test(t),'Domingo: ya sale la semana siguiente');await irA(pg)('#tabs [data-go="reservar"]');t=await txt(pg);ok(/Lunes, 18 de enero/i.test(t)&&await pg.locator('#view [data-book]:not([disabled])').count()>=4,'Domingo: se puede reservar la semana siguiente');ok(!errs.length,'Domingo: sin errores');await ctx.close()};
-const pc=async()=>{const {ctx,pg,errs}=await abrir(b,base,'dep',{W:1366,H:768});const ir=irA(pg);ok((await menu(pg)).length===4&&/Últimos avisos/i.test(await txt(pg)),'Ordenador: menú lateral y últimos avisos');await shot(pg,'pc_inicio');
+const pc=async()=>{const {ctx,pg,errs}=await abrir(b,base,'dep',{W:1366,H:768});const ir=irA(pg);ok((await menu(pg)).length===5&&/Últimos avisos/i.test(await txt(pg)),'Ordenador: menú lateral y últimos avisos');await shot(pg,'pc_inicio');
  for(const s of ['reservar','social','perfil']){await ir(`#tabs [data-go="${s}"]`);ok(await cabe(pg),'Ordenador: '+s);await shot(pg,'pc_'+s)}ok(!errs.length,'Ordenador: sin errores'+errs.join(' | '));await ctx.close()};
 const r=await Promise.allSettled([dep(),fam(),deuda(),dom(),pc()]);r.forEach(x=>{if(x.status==='rejected')ok(false,'Error en la prueba: '+x.reason.message)});
 await b.close();srv.close();console.log(fail?`\n${fail} pruebas fallan`:'\nTodo correcto');process.exit(fail?1:0)})();
